@@ -100,6 +100,42 @@ jobs:
             git push origin "HEAD:arena/79a3bc14-mpvrx"
           fi
 
+      # Unsigned release APKs cannot be installed. Sign with the repo secrets when
+      # present (stable identity across builds), otherwise with an ephemeral CI key
+      # generated for this run (installable, but each new CI build needs a reinstall).
+      - name: Sign lite APK
+        shell: bash
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -x "$apksigner"
+          out_dir="app/build/outputs/apk/lite/release"
+          unsigned=$(ls "$out_dir"/*-unsigned.apk)
+          signed="${unsigned%-unsigned.apk}.apk"
+          KS="${RUNNER_TEMP}/lite-release.keystore"
+          if [[ -n "$SIGNING_KEYSTORE" && -n "$SIGNING_KEY_ALIAS" && -n "$SIGNING_STORE_PASSWORD" && -n "$KEY_PASSWORD" ]]; then
+            printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$KS"
+            ALIAS="$SIGNING_KEY_ALIAS"; STORE_PASS="$SIGNING_STORE_PASSWORD"; KEY_PASS="$KEY_PASSWORD"
+            echo "Signing with repository release key."
+          else
+            STORE_PASS="lite-ci-ephemeral"; KEY_PASS="$STORE_PASS"; ALIAS="lite"
+            keytool -genkeypair -keystore "$KS" -alias "$ALIAS" -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=mpvRx Lite CI" >/dev/null 2>&1
+            echo "Signing with ephemeral CI key (signature changes every build)."
+          fi
+          trap 'rm -f "$KS"' EXIT
+          "$apksigner" sign --ks "$KS" --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$STORE_PASS" --key-pass "pass:$KEY_PASS" \
+            --out "$signed" "$unsigned"
+          "$apksigner" verify --verbose "$signed"
+          rm -f "$unsigned"
+
       - name: Upload lite APK
         uses: actions/upload-artifact@v7
         with:

@@ -23,6 +23,12 @@ stored preferences from a previous install cannot silently re-enable the expensi
 Output: `app/build/outputs/apk/lite/release/app-lite-arm64-v8a-release.apk` (name may vary
 with splits). Debug variant: `assembleLiteDebug`.
 
+The `Build Lite` GitHub workflow also builds this APK as a downloadable artifact. Unless
+the four `SIGNING_*` repository secrets are set, CI signs with an ephemeral key generated
+per run: the APK installs and runs, but the next CI build has a different signature, so
+updating in place requires uninstalling Lite first (the standard app is untouched). For a
+permanent install identity, build locally or add the signing secrets to the fork.
+
 ## Installing alongside the original
 
 - Package: `app.gyrolet.mpvrx.lite` — updating or uninstalling lite never touches the
