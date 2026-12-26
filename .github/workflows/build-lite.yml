@@ -50,13 +50,24 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew :app:testLiteDebugUnitTest --build-cache --stacktrace --no-daemon --max-workers=2 2>&1 | tee "${RUNNER_TEMP}/lite-build.log"
+          # Plugin-portal resolution is occasionally transient; retry the build a few times.
+          for attempt in 1 2 3; do
+            ./gradlew :app:testLiteDebugUnitTest --build-cache --stacktrace --no-daemon --max-workers=2 2>&1 | tee "${RUNNER_TEMP}/lite-build.log" && break
+            echo "Gradle attempt $attempt failed"
+            [ "$attempt" = "3" ] && exit 1
+            sleep 30
+          done
 
       - name: Assemble lite release (arm64-v8a)
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew assembleLiteRelease -PtargetAbi=arm64-v8a --build-cache --stacktrace --no-daemon --max-workers=2 2>&1 | tee -a "${RUNNER_TEMP}/lite-build.log"
+          for attempt in 1 2 3; do
+            ./gradlew assembleLiteRelease -PtargetAbi=arm64-v8a --build-cache --stacktrace --no-daemon --max-workers=2 2>&1 | tee -a "${RUNNER_TEMP}/lite-build.log" && break
+            echo "Gradle attempt $attempt failed"
+            [ "$attempt" = "3" ] && exit 1
+            sleep 30
+          done
 
       # Raw logs are only reachable through a host this environment cannot fetch,
       # so mirror the compiler errors + log tail into a diagnostics file committed
