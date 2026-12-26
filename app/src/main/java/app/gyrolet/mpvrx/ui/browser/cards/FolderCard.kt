@@ -73,6 +73,7 @@ import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -137,7 +138,7 @@ fun rememberFolderCardUiConfig(viewPreferences: BrowserPageViewPreferences? = nu
       showDateChip = showDateChip,
       showFolderPath = showFolderPath,
       centerGridTitles = centerGridTitles,
-      showFolderThumbnails = showFolderThumbnails,
+      showFolderThumbnails = showFolderThumbnails && !LiteMode.isEnabled,
       thumbnailGenerator = thumbnailGenerator,
       includeAudio = includeAudio,
       swipeLeft = swipeLeft,

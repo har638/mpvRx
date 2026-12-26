@@ -73,6 +73,7 @@ import app.gyrolet.mpvrx.ui.browser.NavigationBarState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -288,7 +289,7 @@ internal fun AppToastHost(content: @Composable () -> Unit) {
       Box(
         Modifier
           .fillMaxSize()
-          .then(if (messages.isNotEmpty()) Modifier.hazeSource(toastBackdrop) else Modifier),
+          .then(if (messages.isNotEmpty() && !LiteMode.isEnabled) Modifier.hazeSource(toastBackdrop) else Modifier),
       ) {
         content()
       }
@@ -374,7 +375,7 @@ internal fun AppToastHost(content: @Composable () -> Unit) {
                       reducedMotion,
                       onDismiss = { sink.dismiss(presentation.toast.id) },
                       modifier = Modifier.onSizeChanged { if (it != IntSize.Zero) frontToastSize = it },
-                      backdrop = toastBackdrop,
+                      backdrop = if (LiteMode.isEnabled) null else toastBackdrop,
                     )
                   }
                 } else {

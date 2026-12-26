@@ -70,6 +70,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -142,7 +143,8 @@ fun rememberVideoCardUiConfig(): VideoCardUiConfig {
   ) {
     VideoCardUiConfig(
       unlimitedNameLines = unlimitedNameLines,
-      showThumbnails = showVideoThumbnails,
+      // Lite lists are icon+name only; ThumbnailRepository also refuses decode work there.
+      showThumbnails = showVideoThumbnails && !LiteMode.isEnabled,
       showSizeChip = showSizeChipPref,
       showResolutionChip = showResolutionChipPref,
       showFramerateInResolution = showFramerateInResolutionConfig,

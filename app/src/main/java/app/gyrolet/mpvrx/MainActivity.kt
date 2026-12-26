@@ -118,6 +118,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalRootBackStack
 import app.gyrolet.mpvrx.ui.utils.ScreenNavDisplay
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.device.appUiScaleOverrideConfiguration
 import app.gyrolet.mpvrx.utils.logging.Log
@@ -474,7 +475,9 @@ open class MainActivity : AppCompatActivity() {
         openUpdateSheet = false
       }
     }
-    val liquidGlassEnabled by appearancePreferences.liquidGlassEnabled.collectAsState()
+    val liquidGlassEnabledPref by appearancePreferences.liquidGlassEnabled.collectAsState()
+    // Lite never captures a backdrop layer for glass, even with the preference stored on.
+    val liquidGlassEnabled = liquidGlassEnabledPref && !LiteMode.isEnabled
     val legacyNavigationBar by appearancePreferences.legacyNavigationBar.collectAsState()
     val connectedMiniPlayerNavigation by appearancePreferences.connectedMiniPlayerNavigation.collectAsState()
     val musicSheet = LocalInAppMusicSheet.current

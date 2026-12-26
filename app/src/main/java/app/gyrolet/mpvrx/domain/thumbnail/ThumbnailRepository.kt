@@ -30,6 +30,7 @@ import app.gyrolet.mpvrx.preferences.ThumbnailMode
 import app.gyrolet.mpvrx.repository.NetworkRepository
 import app.gyrolet.mpvrx.ui.player.resolveLocalPath
 import app.gyrolet.mpvrx.utils.media.CueSheet
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCache
 import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CancellationException
@@ -180,6 +181,8 @@ class ThumbnailRepository(
     heightPx: Int,
   ): Bitmap? =
     withContext(Dispatchers.IO) {
+      // Lite lists draw file icons instead of thumbnails: no frame decode, disk or network work.
+      if (LiteMode.isEnabled) return@withContext null
       val (revision, generator) =
         diskCacheLock.read {
           cacheRevision.value to
@@ -285,6 +288,7 @@ class ThumbnailRepository(
     generator: ThumbnailGenerator = browserPreferences.thumbnailGenerator.get(),
   ): Bitmap? =
     withContext(Dispatchers.IO) {
+      if (LiteMode.isEnabled) return@withContext null
       val revision = diskCacheLock.read { cacheRevision.value }
       workLimits.cachedReads.withPermit {
         if (isNetworkUrl(video.path) && !isNetworkThumbnailAllowed(video.path)) {
@@ -349,6 +353,7 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
   ): Bitmap? {
+    if (LiteMode.isEnabled) return null
     if (isNetworkUrl(video.path) && !isNetworkThumbnailAllowed(video.path)) {
       return null
     }
@@ -420,6 +425,7 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
   ) {
+    if (LiteMode.isEnabled) return
     val videoSequence = videos.asSequence()
     val filteredVideos =
       (
@@ -526,6 +532,7 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
   ): Bitmap? {
+    if (LiteMode.isEnabled) return null
     val key = resolvedThumbnailKeys.get(peekIdentity(video, widthPx, heightPx)) ?: return null
     return synchronized(memoryCache) {
       memoryCache.get(key)

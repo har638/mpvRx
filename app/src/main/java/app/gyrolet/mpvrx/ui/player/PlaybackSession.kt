@@ -36,6 +36,7 @@ import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.presentation.crash.AppLogging
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpCookies
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.CueSheet
 import app.gyrolet.mpvrx.utils.media.HttpUtils
@@ -4588,7 +4589,9 @@ object PlaybackSession : MPVLib.EventObserver {
     setPropertyString("cookies-file", AndroidCookieJar.playbackCookieFile(context).absolutePath)
     setPropertyString("cache", "auto")
     setPropertyString("cache-pause", "yes")
-    setPropertyString("demuxer-max-bytes", "64MiB")
+    // Lite caps the demuxer cache at half size: 64 MiB of buffered media is RAM a 3 GB
+    // handset cannot spare, and direct-file playback re-reads cheaply on a seek miss.
+    setPropertyString("demuxer-max-bytes", if (LiteMode.isEnabled) "32MiB" else "64MiB")
     setPropertyString("tls-verify", "yes")
     setPropertyString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
     // Recover boundedly from transient HTTP/TLS disconnects, including non-seekable live inputs.

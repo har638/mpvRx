@@ -29,6 +29,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.outsideShadow
 import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppBackgroundBackdrop
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -110,7 +111,8 @@ fun LiquidGlassSurface(
   val preferences = koinInject<AppearancePreferences>()
   val glassEnabled by preferences.liquidGlassEnabled.collectAsState()
   val sceneBackdrop = rememberSceneGlassBackdrop(backdrop)
-  val renderGlass = glassEnabled && sceneBackdrop != null
+  // Lite never refracts: the fallback surface below is drawn instead, with no backdrop sample.
+  val renderGlass = glassEnabled && sceneBackdrop != null && !LiteMode.isEnabled
   val reducedMotion = AppMotion.shouldReduceMotion()
   val connection = connectionProgress.coerceIn(0f, 1f)
   val surfaceTint = lerp(glassColor, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f), connection)

@@ -42,6 +42,7 @@ import app.gyrolet.mpvrx.ui.player.anime4k.clearAnime4KShaders
 import app.gyrolet.mpvrx.ui.player.anime4k.selectRuntimeStableAnime4K
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.toColorHexString
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.VideoCodecSupportInspector
@@ -375,19 +376,21 @@ class MPVView(
     return InitInputs(
       statisticsScriptPath = MpvScriptAssets.installStatisticsScript(context).absolutePath,
       profile = decoderPreferences.profile.get(),
-      mediaCodecEmbed = decoderPreferences.mediaCodecEmbed.get(),
+      // Lite: embed has no software fallback for 10-bit/AV1 streams, so it stays off there.
+      mediaCodecEmbed = decoderPreferences.mediaCodecEmbed.get() && !LiteMode.isEnabled,
       // These three are the inputs to the renderer choice. The choice itself is not precomputed
       // because it also depends on forceOpenGlFallback, which differs on the Vulkan retry attempt.
-      anime4kEnabled = decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF",
-      gpuNextEnabled = decoderPreferences.gpuNext.get(),
+      anime4kEnabled =
+        decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF" && !LiteMode.isEnabled,
+      gpuNextEnabled = decoderPreferences.gpuNext.get() && !LiteMode.isEnabled,
       vulkanCapable =
         RendererBackendPolicy.canUseVulkan(
-          buildIncludesVulkan = BuildConfig.MPV_SUPPORTS_VULKAN,
+          buildIncludesVulkan = BuildConfig.MPV_SUPPORTS_VULKAN && !LiteMode.isEnabled,
           deviceSupportsVulkan = VulkanCapabilities.isDeviceSupported(context),
           userEnabledVulkan = decoderPreferences.useVulkan.get(),
           forceOpenGlFallback = false,
         ),
-      hdrScreenOutputEnabled = decoderPreferences.hdrScreenOutput.get(),
+      hdrScreenOutputEnabled = decoderPreferences.hdrScreenOutput.get() && !LiteMode.isEnabled,
       hdrScreenModePreference = decoderPreferences.hdrScreenMode.get(),
       boostSdrToHdr = decoderPreferences.boostSdrToHdr.get(),
       hardwareDecoderCodecs = VideoCodecSupportInspector.hardwareDecoderCodecIds(),
@@ -503,7 +506,21 @@ class MPVView(
     val mediaCodecEmbed = backend.vo == MediaCodecEmbed.VO
     val useVulkan = backend.gpuApi == "vulkan"
     // MediaCodec embed accepts only MediaCodec's own buffers: no copy-back, no software decoding.
-    val hwdecMode = if (mediaCodecEmbed) Decoder.HWPlus.value else preferredHwdecMode(useVulkan)
+    // Lite always offers hardware decode first and falls through the trailing "no" to
+    // software for streams the DSP cannot do (10-bit HEVC, AV1): the embed path, which has
+    // no software fallback, is already forced off in the init inputs above.
+    val hwdecMode =
+      if (mediaCodecEmbed) {
+        Decoder.HWPlus.value
+      } else if (LiteMode.isEnabled) {
+        RendererBackendPolicy.preferredHwdecMode(
+          hardwareDecodingEnabled = true,
+          usesVulkan = useVulkan,
+          buildSupportsMediaCodecVulkan = BuildConfig.MPV_SUPPORTS_MEDIACODEC_VULKAN,
+        )
+      } else {
+        preferredHwdecMode(useVulkan)
+      }
     PlaybackSession.setVideoOutput(backend.vo)
     PlaybackSession.setOptionString("gpu-api", backend.gpuApi)
     PlaybackSession.setOptionString("gpu-context", backend.gpuContext)
@@ -576,6 +593,7 @@ class MPVView(
     val motionBackend = MotionInterpolation.activeBackend(decoderPreferences)
     val motionStarts =
       motion.enabled &&
+        !LiteMode.isEnabled &&
         MotionInterpolation.barrier(context, decoderPreferences) == MotionAvailability.READY &&
         when (motionBackend) {
           MotionBackend.FONGMI_CUSTOM -> backend.vo == "gpu-next" && useVulkan
@@ -635,8 +653,11 @@ class MPVView(
     PlaybackSession.setOptionString("keep-open", "yes")
     PlaybackSession.setOptionString("input-default-bindings", "yes")
     PlaybackSession.setOptionString("screenshot-directory", inputs.screenshotDirectoryPath)
-    PlaybackSession.setOptionString("hr-seek", if (inputs.preciseSeek) "yes" else "no")
-    PlaybackSession.setOptionString("hr-seek-framedrop", if (inputs.preciseSeek) "no" else "yes")
+    // Lite seeks to keyframes: sample-accurate seeking re-decodes from the previous keyframe
+    // on every jump, the most expensive seek a 1080p HEVC file has on this class of hardware.
+    val preciseSeek = inputs.preciseSeek && !LiteMode.isEnabled
+    PlaybackSession.setOptionString("hr-seek", if (preciseSeek) "yes" else "no")
+    PlaybackSession.setOptionString("hr-seek-framedrop", if (preciseSeek) "no" else "yes")
   }
 
   fun applyStartupStatistics() {
@@ -690,7 +711,7 @@ class MPVView(
       )
     }
 
-    when (decoderPreferences.debanding.get().takeUnless { MediaCodecEmbed.isActive() }) {
+    when (decoderPreferences.debanding.get().takeUnless { MediaCodecEmbed.isActive() || LiteMode.isEnabled }) {
       null, Debanding.None -> {}
       Debanding.CPU -> PlaybackSession.command("vf", "add", "@deband:gradfun=radius=12")
       Debanding.GPU -> PlaybackSession.setOptionString("deband", "yes")

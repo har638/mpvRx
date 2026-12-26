@@ -192,6 +192,7 @@ import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.utils.device.LiteMode
 
 @Serializable
 object MainScreen : Screen, TvEdgeToEdgeScreen {
@@ -249,17 +250,29 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val reduceMotion = AppMotion.shouldReduceMotion()
     val mediaServerPreferences = koinInject<MediaServerPreferences>()
     val musicSourceProvider by mediaServerPreferences.musicSourceProvider.collectAsState()
-    val musicLibraryViewModel: MusicLibraryViewModel =
-      androidx.lifecycle.viewmodel.compose
-        .viewModel()
-    val localMusicTabs by musicLibraryViewModel.visibleTabs.collectAsStateWithLifecycle()
+    // Lite has no Music/Jellyfin/Profile tabs, so the music library is never created or
+    // collected there; the null path is unreachable from the tab pager in that build.
+    val musicLibraryViewModel: MusicLibraryViewModel? =
+      if (LiteMode.isEnabled) {
+        null
+      } else {
+        androidx.lifecycle.viewmodel.compose
+          .viewModel()
+      }
+    val localMusicTabs: List<MusicTab> =
+      musicLibraryViewModel?.visibleTabs?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val showMusicTab by appearancePreferences.showMusicTab.collectAsState()
     val showProfileTab by appearancePreferences.showProfileTab.collectAsState()
     val showNetworkTab by appearancePreferences.showNetworkTab.collectAsState()
     val showJellyfinTab by appearancePreferences.showJellyfinTab.collectAsState()
-    val liquidGlassEnabled by appearancePreferences.liquidGlassEnabled.collectAsState()
-    val legacyNavigationBar by appearancePreferences.legacyNavigationBar.collectAsState()
-    val progressiveNavigationBlur by appearancePreferences.progressiveNavigationBlur.collectAsState()
+    val liquidGlassEnabledPref by appearancePreferences.liquidGlassEnabled.collectAsState()
+    val legacyNavigationBarPref by appearancePreferences.legacyNavigationBar.collectAsState()
+    val progressiveNavigationBlurPref by appearancePreferences.progressiveNavigationBlur.collectAsState()
+    // Lite forces the plain solid navigation bar: no glass capture, no Haze source layer,
+    // no progressive blur, whatever the stored preferences say.
+    val liquidGlassEnabled = liquidGlassEnabledPref && !LiteMode.isEnabled
+    val legacyNavigationBar = legacyNavigationBarPref || LiteMode.isEnabled
+    val progressiveNavigationBlur = progressiveNavigationBlurPref && !LiteMode.isEnabled
     val appBackgroundBackdrop = LocalAppBackgroundBackdrop.current
     val backdropBackgroundColor = MaterialTheme.colorScheme.background
     val liquidLayerBackdrop =
@@ -285,10 +298,12 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val visibleTabs =
       remember(showMusicTab, showProfileTab, showNetworkTab, showJellyfinTab, bottomNavigationOrder) {
         mainNavigationTabs(
-          showMusic = showMusicTab,
-          showProfile = showProfileTab,
+          // Lite keeps Folders (Home) + paste-a-link (Network) only; Music/Jellyfin/Profile
+          // pages and their pager neighbours are never composed.
+          showMusic = showMusicTab && !LiteMode.isEnabled,
+          showProfile = showProfileTab && !LiteMode.isEnabled,
           showNetwork = showNetworkTab,
-          showJellyfin = showJellyfinTab,
+          showJellyfin = showJellyfinTab && !LiteMode.isEnabled,
           order = bottomNavigationOrder,
         )
       }
@@ -437,7 +452,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
           visibleTabs.getOrNull(page)?.let { settledTab ->
             // Returning from a child route can recompose Music without switching main tabs.
             if (settledTab == MainTab.MUSIC && persistentSelectedTab != settledTab) {
-              musicLibraryViewModel.setTab(localMusicTabs.firstOrNull() ?: MusicTab.SONGS)
+              musicLibraryViewModel?.setTab(localMusicTabs.firstOrNull() ?: MusicTab.SONGS)
             }
             persistentSelectedTab = settledTab
             if (settledTab != MainTab.HOME) {
@@ -946,7 +961,8 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                     )
                   } else {
                     MusicLibraryContent(
-                      musicViewModel = musicLibraryViewModel,
+                      // Unreachable in lite: the Music tab is filtered out of visibleTabs.
+                      musicViewModel = musicLibraryViewModel ?: error("Music tab unavailable in lite"),
                       navidromeViewModel = navidromeViewModel,
                     )
                   }

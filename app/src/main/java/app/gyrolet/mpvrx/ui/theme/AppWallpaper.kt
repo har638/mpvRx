@@ -51,6 +51,7 @@ import app.gyrolet.mpvrx.ui.background.BackdropGate
 import app.gyrolet.mpvrx.ui.background.BackgroundType
 import app.gyrolet.mpvrx.ui.background.rememberActiveBackground
 import app.gyrolet.mpvrx.ui.player.playerSheetWallpaper
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -86,6 +87,18 @@ enum class WallpaperScaleMode {
 
 @Composable
 fun AppWallpaperHost(content: @Composable () -> Unit) {
+  if (LiteMode.isEnabled) {
+    // Lite: no wallpaper bitmap decode, no animated background, no backdrop capture to
+    // refract. Every consumer of the locals above takes its plain, opaque path.
+    CompositionLocalProvider(
+      LocalAppWallpaperActive provides false,
+      LocalAppBackgroundBackdrop provides null,
+      LocalLightTextOnWallpaper provides false,
+    ) {
+      Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+    }
+    return
+  }
   val context = LocalContext.current
   val preferences = koinInject<AppearancePreferences>()
   val wallpaperUri by preferences.customWallpaperUri.collectAsState()

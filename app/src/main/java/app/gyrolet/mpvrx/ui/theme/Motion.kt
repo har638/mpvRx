@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import org.koin.compose.koinInject
 
 /**
@@ -66,7 +67,9 @@ fun rememberMotionPolicy(): MotionPolicy {
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
     animationsDisabled = !ValueAnimator.areAnimatorsEnabled()
   }
-  return MotionPolicy(reduceMotion = animationsDisabled || reducedByPreference)
+  // Lite is a zero-animation build: spatial motion is skipped even if the stored
+  // reduce-motion preference is off, which also drops press/dialog/page springs.
+  return MotionPolicy(reduceMotion = animationsDisabled || reducedByPreference || LiteMode.isEnabled)
 }
 
 /**

@@ -47,9 +47,15 @@ val localProperties =
 val targetAbiProp = project.findProperty("targetAbi")?.toString() ?: localProperties.getProperty("targetAbi")
 val enableX86 = project.findProperty("enableX86") != "false"
 val x86Abis = if (enableX86) listOf("x86", "x86_64") else emptyList()
+// The lite flavor targets one device class (3 GB RAM, Android 10, arm64-v8a): building its
+// tasks packages that ABI only, so the APK carries no dead native code for other ABIs.
+// An explicit -PtargetAbi still wins, mirroring the existing single-ABI workflow.
+val isLiteBuild = gradle.startParameter.taskNames.any { it.contains("Lite") }
 val activeAbis =
   if (!targetAbiProp.isNullOrBlank()) {
     targetAbiProp.split(",").map { it.trim() }
+  } else if (isLiteBuild) {
+    listOf("arm64-v8a")
   } else {
     listOf("arm64-v8a", "armeabi-v7a") + x86Abis
   }
@@ -173,7 +179,23 @@ android {
       buildConfigField("boolean", "MPV_SUPPORTS_VULKAN", "true")
     }
 
+    create("lite") {
+      dimension = "distribution"
+      // Distinct applicationId (app.gyrolet.mpvrx.lite) so Lite installs and updates
+      // independently, side by side with the standard app.
+      applicationIdSuffix = ".lite"
+      // Battery-first build for low-RAM Android 10 handsets (see LITE_BUILD.md). OpenGL only:
+      // those devices predate the Vulkan stack mpv needs, and configureEach leaves yt-dlp and
+      // torrent off outside sideloadDistributions. No in-app updater polling either.
+      buildConfigField("boolean", "IS_PLAY_STORE_BUILD", "false")
+      buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "false")
+      buildConfigField("String", "UPDATE_APK_VARIANT", "\"lite\"")
+      buildConfigField("boolean", "SCOPED_STORAGE_ONLY", "false")
+      buildConfigField("boolean", "MPV_SUPPORTS_VULKAN", "false")
+    }
+
     configureEach {
+      buildConfigField("boolean", "IS_LITE_BUILD", (name == "lite").toString())
       val usesFongMi = (name in fongMiDistributions).toString()
       buildConfigField("boolean", "MPV_SUPPORTS_MEDIACODEC_VULKAN", usesFongMi)
       // FongMi's mpv ships the GPU motion interpolation core.

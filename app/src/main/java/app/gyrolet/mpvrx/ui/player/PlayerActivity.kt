@@ -126,6 +126,7 @@ import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
 import app.gyrolet.mpvrx.ui.torrent.torrentSelectionActivityClass
 import app.gyrolet.mpvrx.ui.tv.startForResultOrToast
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.device.appUiScaleOverrideConfiguration
@@ -2938,9 +2939,11 @@ class PlayerActivity :
   }
 
   private fun updateKeepScreenOn(isPaused: Boolean = viewModel.paused == true) {
+    // Lite never holds the screen on while paused: on this hardware an idle lit panel
+    // costs more battery than the resume convenience is worth.
     val shouldKeepScreenOn =
       externalDisplayManager?.isActive != true &&
-        (!isPaused || playerPreferences.keepScreenOnWhenPaused.get())
+        (!isPaused || (playerPreferences.keepScreenOnWhenPaused.get() && !LiteMode.isEnabled))
     if (shouldKeepScreenOn) {
       window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     } else {

@@ -51,6 +51,7 @@ import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.utils.logging.Log
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCaches
 import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CancellationException
@@ -129,6 +130,9 @@ class App :
     // Was 3 minutes, shorter than a normal folder browse-through. Every open inside that window
     // paid a full core rebuild: initOptions() plus MPVLib.init() (mpv.conf + Lua scripts).
     private const val IDLE_MPV_CORE_GRACE_MS = 20L * 60L * 1000L
+    // Lite handsets have ~1 GB free: release the native core after 2 idle minutes instead
+    // of pinning its buffers and threads in the background.
+    private const val LITE_IDLE_MPV_CORE_GRACE_MS = 2L * 60L * 1000L
     private const val WATCH_STATS_INTERVAL_MS = 15_000L
   }
 
@@ -530,7 +534,7 @@ class App :
       }.distinctUntilChanged().collectLatest { isFullyIdle ->
         if (!isFullyIdle) return@collectLatest
 
-        delay(IDLE_MPV_CORE_GRACE_MS)
+        delay(if (LiteMode.isEnabled) LITE_IDLE_MPV_CORE_GRACE_MS else IDLE_MPV_CORE_GRACE_MS)
 
         if (PlaybackSession.destroyIfIdle()) {
           Log.d(TAG, "Destroying libmpv after idle grace period")
@@ -584,6 +588,7 @@ class App :
   }
 
   private fun scheduleFastThumbnailWarmupOnce() {
+    if (LiteMode.isEnabled) return
     if (!fastThumbnailsStarted.compareAndSet(false, true)) return
     applicationScope.launch(Dispatchers.Default) {
       try {

@@ -87,6 +87,7 @@ import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpOptionSettings
 import app.gyrolet.mpvrx.ui.preferences.CustomButton
 import app.gyrolet.mpvrx.ui.preferences.CustomButtonScriptLanguage
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.ChecksumUtils
 import app.gyrolet.mpvrx.utils.media.HttpUtils
@@ -2679,7 +2680,7 @@ class PlayerViewModel(
   val isHdrScreenOutputEnabled: StateFlow<Boolean> = _isHdrScreenOutputEnabled.asStateFlow()
 
   // ==================== Ambience Mode ======================================
-  private val _isAmbientEnabled = MutableStateFlow(playerPreferences.isAmbientEnabled.get())
+  private val _isAmbientEnabled = MutableStateFlow(playerPreferences.isAmbientEnabled.get() && !LiteMode.isEnabled)
   val isAmbientEnabled: StateFlow<Boolean> = _isAmbientEnabled.asStateFlow()
 
   private val _ambientStyle = MutableStateFlow(playerPreferences.ambientStyle.get())
@@ -3007,13 +3008,15 @@ class PlayerViewModel(
           }
           continue
         }
+        // Lite polls at half rate or slower: every tick is a JNI read plus a StateFlow
+        // emission that recomposes the seek bar, and a stepped thumb beats a hot SoC here.
         val intervalMs =
           when {
-            paused == true -> 1000L // Reduce polling frequency when paused to conserve CPU/battery
+            paused == true -> if (LiteMode.isEnabled) 2000L else 1000L
             // 100 ms is below the threshold where seek-bar motion reads as stepped, while halving
             // the JNI reads and state emissions a 50 ms loop caused while controls are visible.
-            seekBarVisibleForPolling || controlsVisibleForPolling -> 100L
-            else -> 500L
+            seekBarVisibleForPolling || controlsVisibleForPolling -> if (LiteMode.isEnabled) 250L else 100L
+            else -> if (LiteMode.isEnabled) 1000L else 500L
           }
         delay(intervalMs)
       }
@@ -8824,6 +8827,7 @@ class PlayerViewModel(
   }
 
   fun toggleAmbientMode() {
+    if (LiteMode.isEnabled) return
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.AMBIENT)) return
     // Every style but YouTube is a shader, which MediaCodec embed never draws.
     if (!_isAmbientEnabled.value &&
@@ -8965,7 +8969,11 @@ class PlayerViewModel(
 
   /** Removes the old file-specific ambient shader while preserving the user's selected ambient mode. */
   fun prepareAmbientForNewVideo() {
-    if (!_isAmbientEnabled.value || MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.AMBIENT)) return
+    if (LiteMode.isEnabled ||
+      !_isAmbientEnabled.value ||
+      MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.AMBIENT)) {
+      return
+    }
     disableAmbientShader()
     lastAmbientGeometry = null
   }

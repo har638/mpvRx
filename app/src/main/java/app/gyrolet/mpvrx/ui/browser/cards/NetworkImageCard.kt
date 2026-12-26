@@ -62,6 +62,7 @@ import app.gyrolet.mpvrx.ui.browser.components.NetworkMediaType
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.utils.device.LiteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -89,7 +90,7 @@ fun NetworkImageCard(
   val unlimitedNameLines by appearancePreferences.unlimitedNameLines.collectAsState()
   val maxLines = if (unlimitedNameLines) Int.MAX_VALUE else 2
   val displayName = if (showExtensionField) file.name else file.name.substringBeforeLast('.', file.name)
-  val displayThumb = showThumbnails && showNetworkThumbnails
+  val displayThumb = showThumbnails && showNetworkThumbnails && !LiteMode.isEnabled
 
   // A grid card is as wide as its column, and the column count is a preference, so the thumbnail is
   // requested at the size the layout actually gave it. The fixed 160dp guess it replaces was smaller
