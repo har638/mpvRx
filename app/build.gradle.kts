@@ -234,6 +234,11 @@ android {
         jniLibs.directories.add("src/ytdlp/jniLibs")
       }
     }
+    // Lite ships no yt-dlp/torrent payloads, so it compiles against the same no-op
+    // stubs as the Play Store flavor instead of the sideload implementations.
+    getByName("lite") {
+      kotlin.directories.add("src/playstore/java")
+    }
   }
 
   dependenciesInfo {
@@ -483,6 +488,8 @@ dependencies {
 
   "standardImplementation"(variantOf(libs.mpvlib.standard) { artifactType("aar") })
   "noVulkanImplementation"(variantOf(libs.mpvlib.no.vulkan) { artifactType("aar") })
+  // Lite is OpenGL-only like noVulkan, so it links the same mpv AAR.
+  "liteImplementation"(variantOf(libs.mpvlib.no.vulkan) { artifactType("aar") })
   fongMiDistributions.forEach { distribution ->
     "${distribution}Implementation"(variantOf(libs.mpvlib.fongmi) { artifactType("aar") })
   }

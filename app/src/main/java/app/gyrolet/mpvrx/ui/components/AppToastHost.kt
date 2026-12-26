@@ -375,7 +375,7 @@ internal fun AppToastHost(content: @Composable () -> Unit) {
                       reducedMotion,
                       onDismiss = { sink.dismiss(presentation.toast.id) },
                       modifier = Modifier.onSizeChanged { if (it != IntSize.Zero) frontToastSize = it },
-                      backdrop = if (LiteMode.isEnabled) null else toastBackdrop,
+                      backdrop = toastBackdrop,
                     )
                   }
                 } else {
@@ -463,7 +463,7 @@ private fun AppToastContent(
       AppToastType.Error -> Icons.RoundedFilled.Warning
       AppToastType.Normal, AppToastType.Info, AppToastType.Loading -> Icons.RoundedFilled.Info
     }
-  ToastCardSurface(message, modifier, backdrop) {
+  ToastCardSurface(message, modifier, if (LiteMode.isEnabled) null else backdrop) {
     Row(
       modifier =
         Modifier
