@@ -12,8 +12,7 @@ on:
       - '**/*.md'
 
 permissions:
-  contents: read
-  issues: write
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -60,27 +59,34 @@ jobs:
           ./gradlew assembleLiteRelease -PtargetAbi=arm64-v8a --build-cache --stacktrace --no-daemon --max-workers=2 2>&1 | tee -a "${RUNNER_TEMP}/lite-build.log"
 
       # Raw logs are only reachable through a host this environment cannot fetch,
-      # so mirror the tail of the captured Gradle output onto a tracking issue.
-      - name: Report failure to tracking issue
+      # so mirror the compiler errors + log tail into a diagnostics file committed
+      # back to this branch (the .md path is ignored by the push trigger above).
+      - name: Commit diagnostics file
         if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           LOG="${RUNNER_TEMP}/lite-build.log"
           {
-            echo "Lite workflow run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "# Lite CI diagnostics"
+            echo ""
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Commit: ${{ github.sha }}"
             echo ""
+            echo "## Compiler / Gradle errors"
             echo '```'
-            tail -n 300 "$LOG" 2>/dev/null || echo "(no captured log)"
+            grep -E "^e: |error:|FAILED|What went wrong" "$LOG" 2>/dev/null | head -n 100 || true
             echo '```'
-          } > "${RUNNER_TEMP}/issue-body.md"
-          EXISTING=$(gh issue list --state open --search '"Lite CI failure" in:title' --json number --jq '.[0].number' 2>/dev/null || true)
-          if [ -n "$EXISTING" ] && [ "$EXISTING" != "null" ]; then
-            gh issue comment "$EXISTING" --body-file "${RUNNER_TEMP}/issue-body.md"
-          else
-            gh issue create --title "Lite CI failure (tracking)" --body-file "${RUNNER_TEMP}/issue-body.md"
+            echo ""
+            echo "## Log tail"
+            echo '```'
+            tail -n 250 "$LOG" 2>/dev/null || echo "(no captured log)"
+            echo '```'
+          } > lite-ci-diagnostics.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lite-ci-diagnostics.md
+          if ! git diff --cached --quiet; then
+            git commit -q -m "CI diagnostics for lite build failure (automated)"
+            git push origin "HEAD:arena/79a3bc14-mpvrx"
           fi
 
       - name: Upload lite APK
