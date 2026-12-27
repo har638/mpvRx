@@ -465,12 +465,19 @@ jobs:
           adb shell mkdir -p /sdcard/Movies >/dev/null 2>&1 || true
 
           resolve_activity() {
-            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print --apk "$1" 2>/dev/null | python3 -c '
+            local apk="$1" tag="$2"
+            local xml="$EMULATOR_LOG_DIR/manifest-$tag.xml" err="$EMULATOR_LOG_DIR/resolve-$tag.err"
+            if ! "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print --apk "$apk" >"$xml" 2>"$err"; then
+              echo "apkanalyzer exited nonzero" >>"$err"
+              return 0
+            fi
+            python3 - "$xml" 2>>"$err" <<'PYEOF'
           import sys, xml.etree.ElementTree as ET
           ANDROID = "{http://schemas.android.com/apk/res/android}"
           try:
-              root = ET.fromstring(sys.stdin.read())
-          except Exception:
+              root = ET.parse(sys.argv[1]).getroot()
+          except Exception as ex:
+              print("xml parse failed: " + str(ex), file=sys.stderr)
               sys.exit(0)
           for el in root.iter():
               if el.tag not in ("activity", "activity-alias"):
@@ -483,8 +490,10 @@ jobs:
                   if "android.intent.action.VIEW" in acts and "android.intent.category.DEFAULT" in cats and any("video" in (m or "") for m in mimes):
                       print(name)
                       sys.exit(0)
-          ' || true
+          print("no VIEW+video activity found", file=sys.stderr)
+          PYEOF
           }
+
 
           check_one() {
             label="$1"; apk="$2"
@@ -513,10 +522,18 @@ jobs:
             fi
             echo "- Install: OK" >> "$REPORT"
             adb shell pm grant "$pkg" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-            activity=$(resolve_activity "$apk" || true)
+            activity=$(resolve_activity "$apk" "$pkg" || true)
+            if [ -z "$activity" ]; then
+              case "$pkg" in
+                is.xyz.mpv) activity=".MPVActivity" ;;
+                org.videolan.vlc) activity=".gui.video.VideoPlayerActivity" ;;
+              esac
+              if [ -n "$activity" ]; then echo "- Using fallback activity: \`$activity\`" >> "$REPORT"; fi
+              { echo "- resolve diagnostics:"; tail -n 15 "$EMULATOR_LOG_DIR/resolve-$pkg.err" 2>/dev/null; echo "- manifest head:"; head -n 5 "$EMULATOR_LOG_DIR/manifest-$pkg.xml" 2>/dev/null | cut -c1-160; } >> "$REPORT" || true
+            fi
             play_path="/sdcard/Android/data/$pkg/files/sample.mp4"
             adb push test-assets/sample.mp4 "$play_path" >/dev/null 2>&1 || true
-            echo "- Resolved player activity: \`\${activity:-<none, implicit fallback>}\`" >> "$REPORT"
+            echo "- Resolved player activity: \`${activity:-<none, implicit fallback>}\`" >> "$REPORT"
             echo "- Playback URI: \`file://$play_path\`" >> "$REPORT"
             if [ -n "$activity" ]; then
               start_out=$(adb shell am start -a android.intent.action.VIEW -d "file://$play_path" -t video/mp4 -n "$pkg/$activity" -f 0x10000001 2>&1 || true)
