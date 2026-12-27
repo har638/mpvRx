@@ -74,8 +74,9 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           script: |
+            set -o pipefail
             for attempt in 1 2; do
-              ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon && break
+              ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon 2>&1 | tee "${RUNNER_TEMP}/emu.log" && break
               echo "Instrumentation attempt $attempt failed"
               [ "$attempt" = "2" ] && exit 1
               sleep 30
@@ -92,9 +93,20 @@ jobs:
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Commit: ${{ github.sha }}"
             echo ""
+            echo '## Gradle errors'
+            echo '```'
+            grep -E "^e: |error:|FAILED|What went wrong|AssertionError" "${RUNNER_TEMP}/emu.log" 2>/dev/null | head -n 60 || true
+            echo '```'
+            echo ""
+            echo '## Test result XML'
             echo '```xml'
-            find smoothplay/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | head -n 150 \
+            find smoothplay/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | head -n 80 \
               || echo "(no test result XML)"
+            echo '```'
+            echo ""
+            echo '## Log tail'
+            echo '```'
+            tail -n 120 "${RUNNER_TEMP}/emu.log" 2>/dev/null || echo "(no captured log)"
             echo '```'
           } > emulator-ci-diagnostics.md
           git config user.name "github-actions[bot]"
