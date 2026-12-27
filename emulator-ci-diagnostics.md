@@ -1,7 +1,7 @@
 # Emulator test diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52086173862
-Commit: 27877dd2f9146aaec4e3365d4ab8a11b40f83255
+Run: https://github.com/har638/mpvRx/actions/runs/52086419606
+Commit: b39b425239366ef1e5771bda56b824e1c2e3fcf6
 
 ## setup log (errors + tail)
 ```
@@ -13,20 +13,72 @@ Loading package information...                                                  
 ## avd log (errors + tail)
 ```
 ...tail...
-Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
-Do you wish to create a custom hardware profile? [no] ```
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no is not a valid reply
+null
+```
 
 ## boot log (errors + tail)
 ```
-ERROR        | Unknown AVD name [smoothplay-test], use -list-avds to see valid list.
-ERROR        | HOME is defined but there is no file smoothplay-test.ini in $HOME/.android/avd
-ERROR        | (Note: Directories are searched in the order $ANDROID_AVD_HOME, $ANDROID_SDK_HOME/avd and $HOME/.android/avd)
 ...tail...
-INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
-INFO         | Graphics backend: gfxstream
-ERROR        | Unknown AVD name [smoothplay-test], use -list-avds to see valid list.
-ERROR        | HOME is defined but there is no file smoothplay-test.ini in $HOME/.android/avd
-ERROR        | (Note: Directories are searched in the order $ANDROID_AVD_HOME, $ANDROID_SDK_HOME/avd and $HOME/.android/avd)
+(no boot log captured)
 ```
 
 ## gradle log (errors + tail)
