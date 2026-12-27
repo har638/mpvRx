@@ -34,6 +34,15 @@ object TestSupport {
   /** Inserts the bundled tiny sample.mp4 as a MediaStore video owned by the test app. */
   fun seedVideo(context: Context): Long {
     val resolver = context.contentResolver
+    // Remove leftovers from a previously killed run so the display name is
+    // not auto-renamed to "smoothplay_test (1).mp4" (ambiguous matchers).
+    runCatching {
+      resolver.delete(
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+        "${MediaStore.Video.Media.DISPLAY_NAME} LIKE ?",
+        arrayOf("smoothplay_test%"),
+      )
+    }
     val values =
       ContentValues().apply {
         put(MediaStore.Video.Media.DISPLAY_NAME, "smoothplay_test.mp4")

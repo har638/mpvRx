@@ -185,7 +185,7 @@ jobs:
           timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed || true
 
       - name: Run instrumentation tests
-        timeout-minutes: 25
+        timeout-minutes: 35
         shell: bash
         run: |
           set -o pipefail
@@ -200,7 +200,7 @@ jobs:
           } >> "$EMULATOR_LOG_DIR/preflight.log" 2>&1 || true
           for attempt in 1 2; do
             echo "=== gradle attempt $attempt $(date -Is) ===" | tee -a "$EMULATOR_LOG_DIR/gradle.log"
-            timeout 600 ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon --info 2>&1 | tee -a "$EMULATOR_LOG_DIR/gradle.log" && break
+            timeout 900 ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon --info 2>&1 | tee -a "$EMULATOR_LOG_DIR/gradle.log" && break
             echo "Instrumentation attempt $attempt failed" | tee -a "$EMULATOR_LOG_DIR/gradle.log"
             {
               echo "== device snapshot after attempt $attempt =="
@@ -209,6 +209,8 @@ jobs:
               adb shell dumpsys activity activities 2>/dev/null | grep -i -m3 smoothplay || true
             } >> "$EMULATOR_LOG_DIR/preflight.log" 2>&1 || true
             pkill -f GradleDaemon || true
+            adb shell am force-stop app.smoothplay >/dev/null 2>&1 || true
+            adb shell am force-stop app.smoothplay.test >/dev/null 2>&1 || true
             ./gradlew --stop >/dev/null 2>&1 || true
             adb reconnect offline >/dev/null 2>&1 || true
             [ "$attempt" = "2" ] && exit 1

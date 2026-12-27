@@ -6,9 +6,11 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.CoreMatchers.allOf
 import org.hamcrest.CoreMatchers.containsString
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -44,9 +46,10 @@ class TapOpensPlayerTest {
           .putExtra(VideoListActivity.EXTRA_TITLE, "All videos")
       )
     try {
-      onView(withText(containsString("smoothplay_test")))
-        .check(matches(isDisplayed()))
-      onView(withText(containsString("smoothplay_test"))).perform(click())
+      val rowTitle =
+        allOf(withId(R.id.video_name), withText(containsString("smoothplay_test")))
+      onView(rowTitle).check(matches(isDisplayed()))
+      onView(rowTitle).perform(click())
 
       // No Espresso assertions inside the player on purpose: mpv posts property
       // events constantly, so the main looper never goes idle there.
