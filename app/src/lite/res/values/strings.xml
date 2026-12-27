@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Lite installs alongside the standard app (app.gyrolet.mpvrx.lite), so it carries
-         its own launcher label. -->
-    <string name="app_name" translatable="false">mpvRx Lite</string>
-</resources>

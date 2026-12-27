@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Lite identity: forest-green splash instead of the standard black. -->
-    <color name="splash_background">#FF176B4C</color>
-</resources>

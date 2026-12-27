@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - 'master'
       - 'arena/79a3bc14-mpvrx'
     paths-ignore:
       - '*.md'
@@ -115,7 +116,7 @@ jobs:
           git add smoothplay-ci-diagnostics.md
           if ! git diff --cached --quiet; then
             git commit -q -m "CI diagnostics for SmoothPlay build failure (automated)"
-            git push origin "HEAD:arena/79a3bc14-mpvrx"
+            git push origin "HEAD:${{ github.ref_name }}"
           fi
 
       # Unsigned release APKs cannot be installed. Sign with the repo secrets when
