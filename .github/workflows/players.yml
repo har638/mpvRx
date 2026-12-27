@@ -564,14 +564,16 @@ jobs:
           if [ -f verification-report.md ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            PUSHED=0
             for i in 1 2 3; do
               git rebase --abort >/dev/null 2>&1 || true
               git fetch origin "${{ github.ref_name }}" >/dev/null 2>&1 || true
               git rebase "origin/${{ github.ref_name }}" >/dev/null 2>&1 || true
               git add verification-report.md
-              if git diff --cached --quiet; then break; fi
+              if git diff --cached --quiet; then PUSHED=1; break; fi
               git commit -q -m "CI verification report (automated)"
-              if git push origin "HEAD:${{ github.ref_name }}"; then break; fi
+              if git push origin "HEAD:${{ github.ref_name }}"; then PUSHED=1; break; fi
               sleep 8
             done
+            if [ "$PUSHED" != "1" ]; then echo "ERROR: could not commit verification report"; exit 1; fi
           fi
