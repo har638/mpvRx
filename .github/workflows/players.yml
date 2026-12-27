@@ -158,22 +158,29 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p dist
-          code_root=$(curl -sSL --retry 3 -o "$RUNNER_TEMP/vlc-root.html" -w '%{http_code}' "https://download.videolan.org/pub/videolan/android/" || echo ERR)
-          code_latest=$(curl -sSL --retry 3 -o "$RUNNER_TEMP/vlc-latest.html" -w '%{http_code}' "https://download.videolan.org/pub/videolan/android/latest/" || echo ERR)
-          printf '%s' "$code_root" > "$RUNNER_TEMP/vlc-root.code"
-          printf '%s' "$code_latest" > "$RUNNER_TEMP/vlc-latest.code"
-          echo "videolan android/ HTTP $code_root ; android/latest/ HTTP $code_latest"
+          : > "$RUNNER_TEMP/vlc-probes.txt"
+          try_listing() {
+            code=$(curl -sSL --retry 2 -o "$RUNNER_TEMP/vlc-$2.html" -w '%{http_code}' "$1" || echo ERR)
+            echo "$2 HTTP $code $1" >> "$RUNNER_TEMP/vlc-probes.txt"
+            echo "probe $2: HTTP $code $1"
+          }
+          try_listing "https://download.videolan.org/pub/videolan/android/latest/" latest
+          try_listing "https://download.videolan.org/pub/videolan/android/" root
+          try_listing "https://download.videolan.org/pub/videolan/vlc-android/" vlcandroid
+          try_listing "https://download.videolan.org/pub/videolan/" parent
           find_apk() {
             grep -oE 'href="[^"]+\.apk"' "$1" 2>/dev/null | sed 's/href="//; s/"$//' | grep "$2" | grep -v -i debug | sort -V | tail -n1
           }
           arm=""; x86=""; base=""
-          for cand in latest root; do
-            f="$RUNNER_TEMP/vlc-$cand.html"
-            a=$(find_apk "$f" 'arm64-v8a'); x=$(find_apk "$f" 'x86_64')
+          declare -A BASEOF=(
+            [latest]="https://download.videolan.org/pub/videolan/android/latest"
+            [root]="https://download.videolan.org/pub/videolan/android"
+            [vlcandroid]="https://download.videolan.org/pub/videolan/vlc-android"
+          )
+          for cand in latest root vlcandroid; do
+            a=$(find_apk "$RUNNER_TEMP/vlc-$cand.html" 'arm64-v8a'); x=$(find_apk "$RUNNER_TEMP/vlc-$cand.html" 'x86_64')
             if [ -n "$a" ] && [ -n "$x" ]; then
-              arm="$a"; x86="$x"
-              if [ "$cand" = "latest" ]; then base="https://download.videolan.org/pub/videolan/android/latest"; else base="https://download.videolan.org/pub/videolan/android"; fi
-              break
+              arm="$a"; x86="$x"; base="${BASEOF[$cand]}"; break
             fi
           done
           echo "arm64 asset: $arm (base: $base)"
@@ -184,12 +191,29 @@ jobs:
             curl -sL --retry 3 -o dist/vlc-arm64-v8a.apk "$base/$arm"
             curl -sL --retry 3 -o dist/vlc-x86_64.apk "$base/$x86"
           else
-            echo "videolan.org layout not parsed; falling back to F-Droid"
-            vc=$(curl -sSL --retry 3 "https://f-droid.org/api/v1/packages/org.videolan.vlc" | jq -r '.suggestedVersionCode // empty' || true)
-            printf '%s' "$vc" > "$RUNNER_TEMP/vlc-fdroid.txt"
-            echo "F-Droid suggestedVersionCode: $vc"
-            if [ -z "$vc" ]; then echo "ERROR: F-Droid lookup failed"; exit 1; fi
-            curl -sL --retry 3 -o dist/vlc-arm64-v8a.apk "https://f-droid.org/repo/org.videolan.vlc_${vc}.apk"
+            echo "videolan.org layout not parsed; falling back to F-Droid repo index"
+            code_fd=$(curl -sSL --retry 3 -o "$RUNNER_TEMP/fdroid-index.json" -w '%{http_code}' "https://f-droid.org/repo/index-v1.json" || echo ERR)
+            printf '%s' "$code_fd" > "$RUNNER_TEMP/vlc-fdroid.code"
+            python3 - "$RUNNER_TEMP/fdroid-index.json" > "$RUNNER_TEMP/fdroid-pick.txt" <<'PYEOF'
+          import json, sys
+          try:
+              d = json.load(open(sys.argv[1]))
+              versions = d["packages"]["org.videolan.vlc"]["versions"]
+              best = max(versions.values(), key=lambda v: v["versionCode"])
+              print(best.get("apkName", ""))
+              print(best.get("sha256", ""))
+              print(best["versionCode"])
+          except Exception as ex:
+              print("")
+              print("")
+              print("parse-error: " + str(ex))
+          PYEOF
+            fd_apk=$(sed -n 1p "$RUNNER_TEMP/fdroid-pick.txt")
+            fd_sha=$(sed -n 2p "$RUNNER_TEMP/fdroid-pick.txt")
+            echo "F-Droid pick: apk=$fd_apk sha256=$fd_sha (index HTTP $code_fd)"
+            if [ -z "$fd_apk" ]; then echo "ERROR: F-Droid index parse failed"; exit 1; fi
+            curl -sL --retry 3 -o dist/vlc-arm64-v8a.apk "https://f-droid.org/repo/$fd_apk"
+            if [ -n "$fd_sha" ]; then echo "$fd_sha  dist/vlc-arm64-v8a.apk" | sha256sum -c -; fi
             cp dist/vlc-arm64-v8a.apk dist/vlc-x86_64.apk
           fi
           sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -221,16 +245,16 @@ jobs:
             echo "Commit: ${{ github.sha }}"
             echo ""
             echo '```'
-            echo "videolan android/ HTTP $(cat "$RUNNER_TEMP/vlc-root.code" 2>/dev/null) ; latest/ HTTP $(cat "$RUNNER_TEMP/vlc-latest.code" 2>/dev/null)"
+            echo "...probes..."
+            cat "$RUNNER_TEMP/vlc-probes.txt" 2>/dev/null || true
             echo "arm64 asset: $(cat "$RUNNER_TEMP/vlc-arm.txt" 2>/dev/null)"
             echo "x86_64 asset: $(cat "$RUNNER_TEMP/vlc-x86.txt" 2>/dev/null)"
-            echo "F-Droid versionCode: $(cat "$RUNNER_TEMP/vlc-fdroid.txt" 2>/dev/null)"
-            echo "...apk hrefs (latest/)..."
-            grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-latest.html" 2>/dev/null | head -n 20 || true
-            echo "...apk hrefs (android/)..."
-            grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-root.html" 2>/dev/null | head -n 40 || true
-            echo "...android/ listing head..."
-            head -n 40 "$RUNNER_TEMP/vlc-root.html" 2>/dev/null || true
+            echo "...apk hrefs per listing..."
+            for f in latest root vlcandroid parent; do echo "-- $f --"; grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-$f.html" 2>/dev/null | head -n 15 || true; done
+            echo "...parent listing head..."
+            head -n 40 "$RUNNER_TEMP/vlc-parent.html" 2>/dev/null || true
+            echo "...fdroid pick (index HTTP $(cat "$RUNNER_TEMP/vlc-fdroid.code" 2>/dev/null))..."
+            cat "$RUNNER_TEMP/fdroid-pick.txt" 2>/dev/null || echo "(no fdroid pick)"
             echo '```'
           } > "$OUT"
           cd repo-diag
