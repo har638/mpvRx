@@ -185,7 +185,7 @@ jobs:
           done
           subdir=""
           if [ -z "$arm" ]; then
-            subdir=$(grep -oE 'href="[^"/]+/"' "$RUNNER_TEMP/vlc-vlcandroid.html" 2>/dev/null | sed 's/href="//; s/"$//; s:/$//' | grep -v '^\.\.' | sort -V | tail -n1 || true)
+            subdir=$(grep -oE 'href="[^"/]+/"' "$RUNNER_TEMP/vlc-vlcandroid.html" 2>/dev/null | sed 's/href="//; s/"$//; s|/$||' | grep -v '^\.\.' | sort -V | tail -n1 || true)
             echo "vlc-android version subdir candidate: $subdir"
             if [ -n "$subdir" ]; then
               code_ver=$(curl -sSL --retry 2 -o "$RUNNER_TEMP/vlc-verdir.html" -w '%{http_code}' "https://download.videolan.org/pub/videolan/vlc-android/$subdir/" || echo ERR)
@@ -214,11 +214,18 @@ jobs:
           import json, sys
           try:
               d = json.load(open(sys.argv[1]))
-              versions = d["packages"]["org.videolan.vlc"]["versions"]
-              best = max(versions.values(), key=lambda v: v["versionCode"])
+              pkgs = d["packages"]
+              if isinstance(pkgs, dict):
+                  pkg = pkgs["org.videolan.vlc"]
+              else:
+                  pkg = next(p for p in pkgs if p.get("packageName") == "org.videolan.vlc")
+              vers = pkg["versions"]
+              items = list(vers.values()) if isinstance(vers, dict) else list(vers)
+              best = max(items, key=lambda v: v.get("versionCode", 0))
               print(best.get("apkName", ""))
               print(best.get("sha256", ""))
-              print(best["versionCode"])
+              print(best.get("versionCode", ""))
+              print("debug: packages=%s versions=%s bestkeys=%s" % (type(pkgs).__name__, type(vers).__name__, sorted(best.keys())))
           except Exception as ex:
               print("")
               print("")
@@ -270,6 +277,8 @@ jobs:
             grep -oE 'href="[^"]+"' "$RUNNER_TEMP/vlc-vlcandroid.html" 2>/dev/null | head -n 40 || true
             echo "...apk hrefs in version-dir listing..."
             grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-verdir.html" 2>/dev/null | head -n 30 || true
+            echo "...all hrefs in version-dir listing..."
+            grep -oE 'href="[^"]+"' "$RUNNER_TEMP/vlc-verdir.html" 2>/dev/null | head -n 30 || true
             echo "...fdroid pick (index HTTP $(cat "$RUNNER_TEMP/vlc-fdroid.code" 2>/dev/null))..."
             cat "$RUNNER_TEMP/fdroid-pick.txt" 2>/dev/null || echo "(no fdroid pick)"
             echo '```'
