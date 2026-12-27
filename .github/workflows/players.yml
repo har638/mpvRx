@@ -84,6 +84,47 @@ jobs:
           name: nextplayer-exoplayer
           path: dist/*.apk
 
+      - name: Checkout repo for diagnostics
+        if: failure()
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          path: repo-diag
+
+      - name: Commit diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="repo-diag/nextplayer-build-diagnostics.md"
+          {
+            echo "# NextPlayer build diagnostics"
+            echo ""
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+            echo ""
+            echo '```'
+            grep -E "error:|FAILED|What went wrong|not found|Could not|Exception" "$RUNNER_TEMP/nextplayer-build.log" 2>/dev/null | head -n 50 || true
+            echo "...head..."
+            head -n 80 "$RUNNER_TEMP/nextplayer-build.log" 2>/dev/null || echo "(no build log captured)"
+            echo "...tail..."
+            tail -n 300 "$RUNNER_TEMP/nextplayer-build.log" 2>/dev/null || true
+            echo '```'
+          } > "$OUT"
+          cd repo-diag
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git rebase --abort >/dev/null 2>&1 || true
+            git fetch origin "${{ github.ref_name }}" >/dev/null 2>&1 || true
+            git rebase "origin/${{ github.ref_name }}" >/dev/null 2>&1 || true
+            git add nextplayer-build-diagnostics.md
+            if git diff --cached --quiet; then break; fi
+            git commit -q -m "CI diagnostics (automated)"
+            if git push origin "HEAD:${{ github.ref_name }}"; then break; fi
+            sleep 8
+          done
+
   mpv:
     name: mpv-android (libmpv, official release)
     runs-on: ubuntu-latest
@@ -118,10 +159,13 @@ jobs:
           set -uo pipefail
           mkdir -p dist
           index=$(curl -sSL --retry 3 "https://download.videolan.org/pub/videolan/android/latest/")
+          printf '%s' "$index" > "$RUNNER_TEMP/vlc-index.html"
           arm=$(printf '%s' "$index" | grep -oE 'href="[^"]*arm64-v8a[^"]*\.apk"' | sed 's/href="//; s/"//' | sort -u | head -n1)
           x86=$(printf '%s' "$index" | grep -oE 'href="[^"]*x86_64[^"]*\.apk"' | sed 's/href="//; s/"//' | sort -u | head -n1)
           echo "arm64 asset: $arm"
           echo "x86_64 asset: $x86"
+          printf '%s\n' "$arm" > "$RUNNER_TEMP/vlc-arm.txt"
+          printf '%s\n' "$x86" > "$RUNNER_TEMP/vlc-x86.txt"
           if [ -z "$arm" ] || [ -z "$x86" ]; then
             echo "ERROR: could not parse videolan.org listing:"
             printf '%s\n' "$index" | head -n 60
@@ -138,6 +182,48 @@ jobs:
         with:
           name: vlc-libvlc
           path: dist/*.apk
+
+      - name: Checkout repo for diagnostics
+        if: failure()
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          path: repo-diag
+
+      - name: Commit diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="repo-diag/vlc-download-diagnostics.md"
+          {
+            echo "# VLC download diagnostics"
+            echo ""
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+            echo ""
+            echo '```'
+            echo "arm64 asset: $(cat "$RUNNER_TEMP/vlc-arm.txt" 2>/dev/null)"
+            echo "x86_64 asset: $(cat "$RUNNER_TEMP/vlc-x86.txt" 2>/dev/null)"
+            echo "...apk hrefs in listing..."
+            grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-index.html" 2>/dev/null | head -n 40 || echo "(no index captured)"
+            echo "...listing head..."
+            head -n 30 "$RUNNER_TEMP/vlc-index.html" 2>/dev/null || true
+            echo '```'
+          } > "$OUT"
+          cd repo-diag
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git rebase --abort >/dev/null 2>&1 || true
+            git fetch origin "${{ github.ref_name }}" >/dev/null 2>&1 || true
+            git rebase "origin/${{ github.ref_name }}" >/dev/null 2>&1 || true
+            git add vlc-download-diagnostics.md
+            if git diff --cached --quiet; then break; fi
+            git commit -q -m "CI diagnostics (automated)"
+            if git push origin "HEAD:${{ github.ref_name }}"; then break; fi
+            sleep 8
+          done
 
   verify:
     name: Verify APKs on Android 10 emulator
