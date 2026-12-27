@@ -1,7 +1,7 @@
 # Emulator test diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52086666615
-Commit: 733a302be3b678db602ab60d9f18c406d9910010
+Run: https://github.com/har638/mpvRx/actions/runs/52086896793
+Commit: 18229cf85fd4904ac18bdbcc80febcde0ef195f6
 
 ## setup log (errors + tail)
 ```
@@ -13,34 +13,66 @@ Loading package information...                                                  
 ## avd log (errors + tail)
 ```
 ...tail...
-Error: Flag '-t' is not valid for 'create avd'.
-
-Usage:
-      avdmanager [global options] create avd [action options]
-      Global options:
-  -s --silent     : Silent mode, shows errors only.
-  -v --verbose    : Verbose mode, shows errors, warnings and all messages.
-     --clear-cache: Clear the SDK Manager repository manifest cache.
-  -h --help       : Help on a specific command.
-
-Action "create avd":
-  Creates a new Android Virtual Device.
-Options:
-  -c --sdcard  : Path to a shared SD card image, or size of a new sdcard for
-                 the new AVD.
-  -g --tag     : The sys-img tag to use for the AVD. The default is to
-                 auto-select if the platform has only one tag for its system
-                 images.
-  -p --path    : Directory where the new AVD will be created.
-  -k --package : Package path of the system image for this AVD (e.g.
-                 'system-images;android-19;google_apis;x86').
-  -n --name    : Name of the new AVD. [required]
-     --skin    : The optional name of a skin to use with this device.
-  -f --force   : Forces creation (overwrites an existing AVD)
-  -b --abi     : The ABI to use for the AVD. The default is to auto-select the
-                 ABI if the platform has only one ABI for its system images.
-  -d --device  : The optional device definition to use. Can be a device index
-                 or id.
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no
+no is not a valid reply
+null
 ```
 
 ## boot log (errors + tail)
