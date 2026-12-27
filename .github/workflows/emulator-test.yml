@@ -139,6 +139,9 @@ jobs:
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
           : > "$EMULATOR_LOG_DIR/boot-wait.log"
           SERIAL=emulator-5554
+          # platform-tools is NOT on PATH in step shells on this image;
+          # bare `adb` was silently ENOENT-ing every boot poll.
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 30 adb wait-for-device >> "$EMULATOR_LOG_DIR/boot-wait.log" 2>&1 || true
           booted_ok=0
           for attempt in $(seq 1 40); do
@@ -179,7 +182,7 @@ jobs:
             exit 1
           fi
           timeout 10 adb devices
-          timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed
+          timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed || true
 
       - name: Run instrumentation tests
         shell: bash
@@ -196,7 +199,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          adb emu kill 2>/dev/null || true
+          "$ANDROID_HOME/platform-tools/adb" emu kill 2>/dev/null || true
           if [ -f "$EMULATOR_LOG_DIR/emulator.pid" ]; then
             kill "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null || true
           fi
