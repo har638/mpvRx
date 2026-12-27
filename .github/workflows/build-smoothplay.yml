@@ -40,8 +40,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install compile SDK
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"'
+      - name: Install compile SDK and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "ndk;27.2.12479018"
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -107,7 +108,7 @@ jobs:
           fi
           unzip -l "$apk" | grep -E "classes[0-9]*\.dex" >/dev/null
           size=$(stat -c%s "$apk")
-          echo "APK size: $size bytes"
+          echo "APK size: $size bytes" | tee -a "${RUNNER_TEMP}/smoothplay-build.log"
           if [ "$size" -gt 80000000 ]; then
             echo "ERROR: APK exceeds the 80 MB budget"
             exit 1

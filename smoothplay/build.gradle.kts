@@ -10,6 +10,7 @@ val emulatorBuild = providers.gradleProperty("emulatorAbi").orNull.toBoolean()
 
 android {
   namespace = "app.smoothplay"
+  ndkVersion = "27.2.12479018"
   compileSdk {
     version =
       release(37) {

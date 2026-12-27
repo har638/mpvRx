@@ -67,7 +67,7 @@ jobs:
             || { echo "ERROR: x86_64 libmpv missing - emulator tests cannot run on x86_64 images."; exit 1; }
 
       - name: Run instrumentation tests on emulator
-        uses: reactivecircus/android-emulator-runner@v6
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 29
           target: default
