@@ -134,7 +134,7 @@ jobs:
             exit 1
           fi
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoothplay-test -no-window \
-            -gpu swiftshader_indirect -no-snapshot -no-audio -cores 2 \
+            -gpu angle_indirect -no-snapshot -no-audio -cores 2 \
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
           adb wait-for-device || true
