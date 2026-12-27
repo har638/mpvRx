@@ -167,8 +167,6 @@ class PlayerActivity : AppCompatActivity() {
 
       override fun eventProperty(property: String, value: MPVNode) {}
 
-      override fun event(eventId: Int) = onMpvEvent(eventId, null)
-
       override fun event(eventId: Int, data: MPVNode) = onMpvEvent(eventId, data)
     }
 
