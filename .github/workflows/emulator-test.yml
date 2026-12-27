@@ -134,7 +134,7 @@ jobs:
             exit 1
           fi
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoothplay-test -no-window \
-            -gpu off -no-snapshot -no-audio -cores 2 \
+            -gpu swiftshader_indirect -no-snapshot -no-audio -cores 2 \
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
           : > "$EMULATOR_LOG_DIR/boot-wait.log"
@@ -205,8 +205,19 @@ jobs:
             {
               echo "== device snapshot after attempt $attempt =="
               adb devices
-              adb shell pidof app.smoothplay || true
+              pid=$(adb shell pidof app.smoothplay | tr -d '\r')
+              echo "app.smoothplay pid=$pid"
               adb shell dumpsys activity activities 2>/dev/null | grep -i -m3 smoothplay || true
+              adb root >/dev/null 2>&1 || true
+              adb wait-for-device >/dev/null 2>&1 || true
+              if [ -n "$pid" ]; then
+                echo "-- debuggerd main thread --"
+                adb shell debuggerd -b "$pid" 2>/dev/null | grep -A 35 '"main"' || true
+                adb shell kill -3 "$pid" >/dev/null 2>&1 || true
+                sleep 3
+                echo "-- logcat frames --"
+                adb logcat -d -t 800 2>/dev/null | grep -E "at app.smoothplay|at androidx.test|Signal Catcher" | head -40 || true
+              fi
             } >> "$EMULATOR_LOG_DIR/preflight.log" 2>&1 || true
             pkill -f GradleDaemon || true
             adb shell am force-stop app.smoothplay >/dev/null 2>&1 || true

@@ -16,6 +16,9 @@ import org.hamcrest.CoreMatchers.containsString
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +37,32 @@ class TapOpensPlayerTest {
     if (seededId >= 0) TestSupport.deleteVideo(context, seededId)
   }
 
+  /**
+   * Runs [block] on a daemon worker; returns its error, or an AssertionError
+   * if it does not finish within [timeoutMs]. Converts "main thread wedged
+   * in native code" hangs into fast, labelled failures.
+   */
+  private fun runBounded(timeoutMs: Long, block: () -> Unit): Throwable? {
+    val latch = CountDownLatch(1)
+    val error = AtomicReference<Throwable?>()
+    val t = Thread {
+      try {
+        block()
+      } catch (e: Throwable) {
+        error.set(e)
+      } finally {
+        latch.countDown()
+      }
+    }
+    t.isDaemon = true
+    t.start()
+    return if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+      error.get()
+    } else {
+      AssertionError("did not return within ${timeoutMs}ms (main thread wedged?)")
+    }
+  }
+
   @Test
   fun tappingVideoRow_opensPlayerActivity() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -50,26 +79,30 @@ class TapOpensPlayerTest {
     try {
       val rowTitle =
         allOf(withId(R.id.video_name), withText(containsString("smoothplay_test")))
-      onView(rowTitle).check(matches(isDisplayed()))
+      val checkErr = runBounded(20_000) { onView(rowTitle).check(matches(isDisplayed())) }
+      if (checkErr != null) throw checkErr
 
       // Deliberately NOT Espresso's perform(click()): Espresso waits for main
       // looper idle after performing, and the started PlayerActivity's mpv
       // property events keep the looper busy forever, hanging the test.
       // performClick() on the row invokes its OnClickListener synchronously.
-      scenario.onActivity { activity ->
-        val list = activity.findViewById<ViewGroup>(R.id.videos)
-        var clicked = false
-        for (i in 0 until list.childCount) {
-          val row = list.getChildAt(i)
-          val name = row.findViewById<TextView>(R.id.video_name)
-          if (name?.text?.contains("smoothplay_test") == true) {
-            row.performClick()
-            clicked = true
-            break
+      val clickErr = runBounded(15_000) {
+        scenario.onActivity { activity ->
+          val list = activity.findViewById<ViewGroup>(R.id.videos)
+          var clicked = false
+          for (i in 0 until list.childCount) {
+            val row = list.getChildAt(i)
+            val name = row.findViewById<TextView>(R.id.video_name)
+            if (name?.text?.contains("smoothplay_test") == true) {
+              row.performClick()
+              clicked = true
+              break
+            }
           }
+          assertTrue("seeded video row not found in list", clicked)
         }
-        assertTrue("seeded video row not found in list", clicked)
       }
+      if (clickErr != null) throw clickErr
 
       // No Espresso assertions inside the player on purpose: mpv posts property
       // events constantly, so the main looper never goes idle there.
@@ -79,9 +112,11 @@ class TapOpensPlayerTest {
       // Give playback a moment. A crash would kill the process and fail the run.
       Thread.sleep(3_000)
       assertFalse("PlayerActivity should still be alive", player!!.isFinishing)
-      instrumentation.runOnMainSync { player.finish() }
+      // Best-effort cleanup only: if the player's main thread is wedged in
+      // native init, an unbounded runOnMainSync here would hang the suite.
+      runBounded(10_000) { instrumentation.runOnMainSync { player.finish() } }
     } finally {
-      scenario.close()
+      runBounded(10_000) { scenario.close() }
     }
   }
 }
