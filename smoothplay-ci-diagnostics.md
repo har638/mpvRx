@@ -1,106 +1,44 @@
 # SmoothPlay CI diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52068156951
-Commit: acc66f4907a4746e9bbc13b9576e2d7c548d8d9c
+Run: https://github.com/har638/mpvRx/actions/runs/52068644089
+Commit: a0c9f1b8919c269b7aaff3210343f0a496fb28ed
 
 ## Compiler / Gradle errors
 ```
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/MainActivity.kt:104:41 Unresolved reference 'IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:37:8 Syntax error: Expecting qualified name.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:38:8 Syntax error: Expecting qualified name.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:113:11 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:123:14 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:168:59 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:172:46 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:188:13 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:308:9 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:321:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:324:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:325:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:326:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:327:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:328:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:329:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:330:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:331:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:332:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:333:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:334:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:335:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:336:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:336:39 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:337:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:337:45 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:338:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:338:42 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:339:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:339:42 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:351:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:358:46 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:360:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:365:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:375:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:402:35 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:405:22 No 'get' operator method providing array access.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:426:18 Unresolved reference 'isNullOrEmpty' on receiver of type 'LongArray?'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:428:69 Unsafe call on receiver of nullable type 'LongArray?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:499:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:549:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:650:9 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:665:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:674:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:988:9 Unresolved reference 'MPVLib'.
 > Task :smoothplay:compileDebugKotlin FAILED
+e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:170:7 'event' overrides nothing.
 * What went wrong:
-BUILD FAILED in 18s
+BUILD FAILED in 15s
 ```
 
 ## Log tail
 ```
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:123:14 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:168:59 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:172:46 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:188:13 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:308:9 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:321:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:324:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:325:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:326:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:327:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:328:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:329:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:330:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:331:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:332:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:333:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:334:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:335:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:336:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:336:39 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:337:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:337:45 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:338:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:338:42 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:339:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:339:42 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:351:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:358:46 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:360:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:365:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:375:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:402:35 Unresolved reference 'MPVNode'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:405:22 No 'get' operator method providing array access.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:426:18 Unresolved reference 'isNullOrEmpty' on receiver of type 'LongArray?'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:428:69 Unsafe call on receiver of nullable type 'LongArray?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:499:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:549:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:650:9 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:665:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:674:7 Unresolved reference 'MPVLib'.
-e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:988:9 Unresolved reference 'MPVLib'.
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :smoothplay:preBuild UP-TO-DATE
+> Task :smoothplay:preDebugBuild UP-TO-DATE
+> Task :smoothplay:generateDebugResources UP-TO-DATE
+> Task :smoothplay:packageDebugResources UP-TO-DATE
+> Task :smoothplay:processDebugNavigationResources UP-TO-DATE
+> Task :smoothplay:parseDebugLocalResources UP-TO-DATE
+> Task :smoothplay:generateDebugRFile UP-TO-DATE
+> Task :smoothplay:javaPreCompileDebug UP-TO-DATE
+> Task :smoothplay:checkDebugAarMetadata UP-TO-DATE
+> Task :smoothplay:mapDebugSourceSetPaths UP-TO-DATE
+> Task :smoothplay:compileDebugNavigationResources UP-TO-DATE
+> Task :smoothplay:mergeDebugResources UP-TO-DATE
+> Task :smoothplay:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :smoothplay:extractDeepLinksDebug UP-TO-DATE
+> Task :smoothplay:processDebugMainManifest UP-TO-DATE
+> Task :smoothplay:processDebugManifest UP-TO-DATE
+> Task :smoothplay:processDebugManifestForPackage UP-TO-DATE
+> Task :smoothplay:processDebugResources UP-TO-DATE
+> Task :smoothplay:preDebugUnitTestBuild UP-TO-DATE
+> Task :smoothplay:javaPreCompileDebugUnitTest UP-TO-DATE
 
 > Task :smoothplay:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798352636028.json
+e: file:///home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:170:7 'event' overrides nothing.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798352926557.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/mpvRx/mpvRx/build/reports/problems/problems-report.html
 
@@ -109,10 +47,10 @@ FAILURE: Build failed with an exception.
 * What went wrong:
 Execution failed for task ':smoothplay:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
-   > Kotlin compiler: UNRESOLVED_REFERENCE
+   > Kotlin compiler: NOTHING_TO_OVERRIDE
        Kotlin compiler error
-         Unresolved reference 'IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS'.
-         Location: /home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/MainActivity.kt:104
+         'event' overrides nothing.
+         Location: /home/runner/work/mpvRx/mpvRx/smoothplay/src/main/java/app/smoothplay/PlayerActivity.kt:170
 
 * Try:
 > Run with --info or --debug option to get more log output.
@@ -268,7 +206,7 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:364)
 	... 25 more
-Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Unresolved reference 'IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS'.
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: 'event' overrides nothing.
 	at org.jetbrains.kotlin.gradle.plugin.diagnostics.DefaultCompilerDiagnosticsProblemsReporter.reportCompilerMessage(CompilerDiagnosticsProblemsReporter.kt:63)
 	at org.jetbrains.kotlin.compilerRunner.btapi.ProblemsApiCompilerMessageRenderer.replayTo(ProblemsApiCompilerMessageRenderer.kt:88)
 	at org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork.execute(BuildToolsApiCompilationWork.kt:251)
@@ -305,6 +243,6 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Unresolv
 	... 2 more
 
 
-BUILD FAILED in 18s
+BUILD FAILED in 15s
 18 actionable tasks: 1 executed, 17 up-to-date
 ```
