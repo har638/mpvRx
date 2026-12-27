@@ -467,7 +467,7 @@ jobs:
 
           check_one() {
             label="$1"; apk="$2"
-            pkg=$("$AAPT" dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n1)
+            pkg=$("$AAPT" dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n1 || true)
             {
               echo "### $label"
               echo "- APK: \`$apk\`"
@@ -495,12 +495,15 @@ jobs:
             start_out=$(adb shell am start -a android.intent.action.VIEW -d file:///sdcard/Movies/sample.mp4 -t video/mp4 -f 0x10000001 2>&1 || true)
             echo "- VIEW intent: $(printf '%s' "$start_out" | tr '\n' ' ' | cut -c1-180)" >> "$REPORT"
             sleep 7
-            pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r\n')
+            pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r\n' || true)
             top=$(adb shell dumpsys activity top 2>/dev/null | grep -m1 ACTIVITY || true)
             fatal=$(adb logcat -d 2>/dev/null | grep -A6 "FATAL EXCEPTION" | grep -c "$pkg" || true)
             echo "- Process alive: ${pid:-no}" >> "$REPORT"
             echo "- Top activity: \`$top\`" >> "$REPORT"
             echo "- Fatal crashes mentioning package: $fatal" >> "$REPORT"
+            if [ -z "$pid" ]; then
+              { echo "- dumpsys activity top (process not found):"; adb shell dumpsys activity top 2>/dev/null | head -n 40; } >> "$REPORT" || true
+            fi
             if [ -n "$pid" ] && printf '%s' "$top" | grep -q "$pkg" && [ "$fatal" = "0" ]; then
               echo "- Verdict: **PASS**" >> "$REPORT"
             else
