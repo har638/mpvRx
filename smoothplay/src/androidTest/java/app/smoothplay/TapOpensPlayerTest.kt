@@ -1,9 +1,10 @@
 package app.smoothplay
 
 import android.content.Intent
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -14,6 +15,7 @@ import org.hamcrest.CoreMatchers.allOf
 import org.hamcrest.CoreMatchers.containsString
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,7 +51,25 @@ class TapOpensPlayerTest {
       val rowTitle =
         allOf(withId(R.id.video_name), withText(containsString("smoothplay_test")))
       onView(rowTitle).check(matches(isDisplayed()))
-      onView(rowTitle).perform(click())
+
+      // Deliberately NOT Espresso's perform(click()): Espresso waits for main
+      // looper idle after performing, and the started PlayerActivity's mpv
+      // property events keep the looper busy forever, hanging the test.
+      // performClick() on the row invokes its OnClickListener synchronously.
+      scenario.onActivity { activity ->
+        val list = activity.findViewById<ViewGroup>(R.id.videos)
+        var clicked = false
+        for (i in 0 until list.childCount) {
+          val row = list.getChildAt(i)
+          val name = row.findViewById<TextView>(R.id.video_name)
+          if (name?.text?.contains("smoothplay_test") == true) {
+            row.performClick()
+            clicked = true
+            break
+          }
+        }
+        assertTrue("seeded video row not found in list", clicked)
+      }
 
       // No Espresso assertions inside the player on purpose: mpv posts property
       // events constantly, so the main looper never goes idle there.
