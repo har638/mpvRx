@@ -1,0 +1,411 @@
+name: Players build and verify
+
+# Three stock upstream players with different backends, nothing hand-rolled:
+#   1. NextPlayer (ExoPlayer/Media3)  - built from source at pinned tag
+#   2. mpv-android (libmpv)           - official release APKs, SHA-256 pinned
+#   3. VLC for Android (libVLC)       - official APKs from videolan.org
+# A verify job then installs each x86_64 APK on an Android 10 (API 29)
+# emulator, launches it with a VIEW intent on a sample video, and checks the
+# process stays alive in the foreground with no fatal crash.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'master'
+      - 'arena/**'
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXTPLAYER_TAG: v0.22.0
+  MPV_TAG: '2026-09-17'
+  MPV_ARM64_SHA256: 0b0e0a534dd6b8d2b117f06952e0600064ad97702e48bff02543e3e32107803d
+  MPV_X86_64_SHA256: 347cef5d0c2fe76ec95e19685597ad5d208e5309cc0642d51ae656b125ce1d07
+
+jobs:
+  nextplayer:
+    name: NextPlayer (ExoPlayer, from source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout NextPlayer sources (pinned tag)
+        uses: actions/checkout@v7
+        with:
+          repository: anilbeesetti/nextplayer
+          ref: v0.22.0
+          path: nextplayer
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK platform 37
+        shell: bash
+        run: |
+          set -uo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" \
+            || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Build NextPlayer release APKs (release-with-debug-signing)
+        shell: bash
+        working-directory: nextplayer
+        run: |
+          set -uo pipefail
+          ./gradlew :app:assembleReleaseWithDebugSigning --stacktrace --no-daemon 2>&1 | tee "$RUNNER_TEMP/nextplayer-build.log"
+
+      - name: Stage APKs
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p dist
+          find nextplayer/app/build/outputs/apk/release-with-debug-signing -name '*.apk' | sort
+          cp nextplayer/app/build/outputs/apk/release-with-debug-signing/*arm64-v8a*.apk dist/nextplayer-arm64-v8a.apk
+          cp nextplayer/app/build/outputs/apk/release-with-debug-signing/*x86_64*.apk dist/nextplayer-x86_64.apk
+          ls -la dist
+
+      - name: Upload NextPlayer APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: nextplayer-exoplayer
+          path: dist/*.apk
+
+  mpv:
+    name: mpv-android (libmpv, official release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download pinned mpv-android release APKs
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p dist
+          base="https://github.com/mpv-android/mpv-android/releases/download/${MPV_TAG}"
+          curl -sL --retry 3 -o dist/mpv-arm64-v8a.apk "$base/app-default-arm64-v8a-release.apk"
+          curl -sL --retry 3 -o dist/mpv-x86_64.apk "$base/app-default-x86_64-release.apk"
+          echo "${MPV_ARM64_SHA256}  dist/mpv-arm64-v8a.apk" | sha256sum -c -
+          echo "${MPV_X86_64_SHA256}  dist/mpv-x86_64.apk" | sha256sum -c -
+          ls -la dist
+
+      - name: Upload mpv APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: mpv-libmpv
+          path: dist/*.apk
+
+  vlc:
+    name: VLC (libVLC, official release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download VLC APKs from videolan.org
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p dist
+          index=$(curl -sSL --retry 3 "https://download.videolan.org/pub/videolan/android/latest/")
+          arm=$(printf '%s' "$index" | grep -oE 'href="[^"]*arm64-v8a[^"]*\.apk"' | sed 's/href="//; s/"//' | sort -u | head -n1)
+          x86=$(printf '%s' "$index" | grep -oE 'href="[^"]*x86_64[^"]*\.apk"' | sed 's/href="//; s/"//' | sort -u | head -n1)
+          echo "arm64 asset: $arm"
+          echo "x86_64 asset: $x86"
+          if [ -z "$arm" ] || [ -z "$x86" ]; then
+            echo "ERROR: could not parse videolan.org listing:"
+            printf '%s\n' "$index" | head -n 60
+            exit 1
+          fi
+          base="https://download.videolan.org/pub/videolan/android/latest"
+          curl -sL --retry 3 -o dist/vlc-arm64-v8a.apk "$base/$arm"
+          curl -sL --retry 3 -o dist/vlc-x86_64.apk "$base/$x86"
+          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+          ls -la dist
+
+      - name: Upload VLC APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: vlc-libvlc
+          path: dist/*.apk
+
+  verify:
+    name: Verify APKs on Android 10 emulator
+    needs: [nextplayer, mpv, vlc]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download player APKs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-*'
+          path: apks
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install SDK packages (emulator, tools, system image)
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "EMULATOR_LOG_DIR=$RUNNER_TEMP/emu-logs" >> "$GITHUB_ENV"
+          export EMULATOR_LOG_DIR="$RUNNER_TEMP/emu-logs"
+          mkdir -p "$EMULATOR_LOG_DIR"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "emulator" "platform-tools" "build-tools;37.0.0" \
+            "system-images;android-29;google_apis;x86_64" \
+            2>&1 | tee "$EMULATOR_LOG_DIR/setup.log"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Create AVD (config files) and boot emulator
+        shell: bash
+        run: |
+          set -uo pipefail
+          AVD_DIR="$HOME/.android/avd/smoothplay-test.avd"
+          mkdir -p "$AVD_DIR"
+          cat > "$AVD_DIR/config.ini" <<'EOF'
+          AvdId = smoothplay-test
+          abi.type = x86_64
+          avd.ini.displayname = smoothplay-test
+          avd.ini.encoding = UTF-8
+          disk.dataPartition.size = 3000M
+          fastboot.chosenSnapshotFile = false
+          hw.accelerometer = yes
+          hw.audioInput = no
+          hw.battery = yes
+          hw.camera.back = virtualscene
+          hw.camera.front = emulated
+          hw.cpu.arch = x86_64
+          hw.cpu.ncore = 2
+          hw.disk.cachePartition = yes
+          hw.disk.cachePartition.size = 66MB
+          hw.gps = yes
+          hw.keyboard = yes
+          hw.lcd.density = 420
+          hw.lcd.height = 1920
+          hw.lcd.width = 1080
+          hw.mainKeys = no
+          hw.ramSize = 3072M
+          hw.sdCard = yes
+          hw.sensors.orientation = yes
+          hw.sensors.proximity = yes
+          hw.trackBall = no
+          image.sysdir.1 = system-images/android-29/google_apis/x86_64/
+          runtime.network.latency = none
+          runtime.network.speed = full
+          showDeviceFrame = no
+          target = android-29
+          vm.heapSize = 228M
+          EOF
+          cat > "$HOME/.android/avd/smoothplay-test.ini" <<EOF
+          avd.ini.displayname=smoothplay-test
+          avd.ini.encoding=UTF-8
+          path=$AVD_DIR
+          path.rel=avd/smoothplay-test.avd
+          target=android-29
+          EOF
+          "$ANDROID_HOME/emulator/emulator" -list-avds 2>&1 | tee "$EMULATOR_LOG_DIR/avd.log"
+          if ! grep -q "smoothplay-test" "$EMULATOR_LOG_DIR/avd.log"; then
+            echo "ERROR: AVD not listed by emulator"
+            exit 1
+          fi
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoothplay-test -no-window \
+            -gpu swiftshader_indirect -no-snapshot -no-audio -cores 2 \
+            > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
+          echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
+          # platform-tools is NOT on PATH in step shells on this image; bare
+          # `adb` was silently ENOENT-ing every boot poll (learned the hard way).
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          : > "$EMULATOR_LOG_DIR/boot-wait.log"
+          SERIAL=emulator-5554
+          timeout 30 adb wait-for-device >> "$EMULATOR_LOG_DIR/boot-wait.log" 2>&1 || true
+          booted_ok=0
+          for attempt in $(seq 1 40); do
+            if ! kill -0 "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null; then
+              echo "ERROR: emulator process died during boot" | tee -a "$EMULATOR_LOG_DIR/boot-wait.log"
+              tail -n 60 "$EMULATOR_LOG_DIR/boot.log" || true
+              exit 1
+            fi
+            # The emulator restarts the host adb server after boot, which can
+            # leave the transport stuck "offline"; reconnect revives it.
+            adb reconnect offline >/dev/null 2>&1 || true
+            devs=$(timeout 10 adb devices 2>&1 | tr '\n' ';' || true)
+            val=$(timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            echo "attempt $attempt: devices=[$devs] sys.boot_completed=[$val]" >> "$EMULATOR_LOG_DIR/boot-wait.log"
+            if [ "$val" = "1" ]; then
+              echo "Emulator booted (attempt $attempt)." >> "$EMULATOR_LOG_DIR/boot-wait.log"
+              booted_ok=1
+              break
+            fi
+            if timeout 25 adb -s "$SERIAL" shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done; echo BOOTED' 2>/dev/null | grep -q BOOTED; then
+              echo "Guest-side boot confirmed (attempt $attempt)." >> "$EMULATOR_LOG_DIR/boot-wait.log"
+              booted_ok=1
+              break
+            fi
+            if [ "$attempt" = "15" ]; then
+              echo "attempt $attempt: restarting adb server" >> "$EMULATOR_LOG_DIR/boot-wait.log"
+              adb kill-server >/dev/null 2>&1 || true
+              adb start-server >/dev/null 2>&1 || true
+              timeout 30 adb wait-for-device >/dev/null 2>&1 || true
+            fi
+            sleep 5
+          done
+          cat "$EMULATOR_LOG_DIR/boot-wait.log"
+          if [ "$booted_ok" != "1" ]; then
+            echo "ERROR: emulator did not finish booting"
+            tail -n 40 "$EMULATOR_LOG_DIR/boot.log" || true
+            exit 1
+          fi
+          timeout 10 adb devices
+
+      - name: Install, launch and playback-smoke each player
+        shell: bash
+        run: |
+          set -uo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          REPORT=verification-report.md
+          FAILS=0
+          {
+            echo "# Player verification report"
+            echo ""
+            echo "- Commit: ${{ github.sha }}"
+            echo "- Date: $(date -Is)"
+            echo "- Emulator: API 29 (Android 10) google_apis x86_64, SwiftShader"
+            echo ""
+            echo "PASS = APK installs, answers a VIEW intent for the sample video,"
+            echo "its process stays alive with its own activity in the foreground,"
+            echo "and no FATAL EXCEPTION for its package appears in logcat."
+            echo ""
+          } > "$REPORT"
+          adb shell mkdir -p /sdcard/Movies >/dev/null 2>&1 || true
+          adb push test-assets/sample.mp4 /sdcard/Movies/sample.mp4 >/dev/null 2>&1 || true
+
+          check_one() {
+            label="$1"; apk="$2"
+            pkg=$("$AAPT" dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n1)
+            {
+              echo "### $label"
+              echo "- APK: \`$apk\`"
+              echo "- Package: \`$pkg\`"
+            } >> "$REPORT"
+            if [ -z "$pkg" ]; then
+              echo "- Verdict: **FAIL** (could not read package name)" >> "$REPORT"
+              FAILS=$((FAILS+1)); return
+            fi
+            "$AAPT" dump badging "$apk" 2>/dev/null | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code" | sed 's/^/- /' >> "$REPORT" || true
+            if "$APKSIGNER" verify "$apk" >/dev/null 2>&1; then
+              echo "- Signature: valid" >> "$REPORT"
+            else
+              echo "- Signature: **INVALID**" >> "$REPORT"
+              FAILS=$((FAILS+1))
+            fi
+            adb logcat -c >/dev/null 2>&1 || true
+            if ! adb install -r -t "$apk" >"$EMULATOR_LOG_DIR/install-$label.log" 2>&1; then
+              echo "- Install: **FAIL**" >> "$REPORT"
+              tail -n 5 "$EMULATOR_LOG_DIR/install-$label.log" >> "$REPORT" || true
+              FAILS=$((FAILS+1)); return
+            fi
+            echo "- Install: OK" >> "$REPORT"
+            adb shell pm grant "$pkg" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+            start_out=$(adb shell am start -a android.intent.action.VIEW -d file:///sdcard/Movies/sample.mp4 -t video/mp4 -f 0x10000001 2>&1 || true)
+            echo "- VIEW intent: $(printf '%s' "$start_out" | tr '\n' ' ' | cut -c1-180)" >> "$REPORT"
+            sleep 7
+            pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r\n')
+            top=$(adb shell dumpsys activity top 2>/dev/null | grep -m1 ACTIVITY || true)
+            fatal=$(adb logcat -d 2>/dev/null | grep -A6 "FATAL EXCEPTION" | grep -c "$pkg" || true)
+            echo "- Process alive: ${pid:-no}" >> "$REPORT"
+            echo "- Top activity: \`$top\`" >> "$REPORT"
+            echo "- Fatal crashes mentioning package: $fatal" >> "$REPORT"
+            if [ -n "$pid" ] && printf '%s' "$top" | grep -q "$pkg" && [ "$fatal" = "0" ]; then
+              echo "- Verdict: **PASS**" >> "$REPORT"
+            else
+              echo "- Verdict: **FAIL**" >> "$REPORT"
+              FAILS=$((FAILS+1))
+              adb logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|AndroidRuntime" -A5 | head -n 30 >> "$REPORT" || true
+            fi
+            adb shell am force-stop "$pkg" >/dev/null 2>&1 || true
+            adb uninstall "$pkg" >/dev/null 2>&1 || true
+            sleep 1
+            echo "" >> "$REPORT"
+          }
+
+          check_one "NextPlayer (ExoPlayer backend)" "$(find apks -name 'nextplayer-*x86_64*.apk' | head -n1)"
+          check_one "mpv-android (libmpv backend)" "$(find apks -name 'mpv-*x86_64*.apk' | head -n1)"
+          check_one "VLC (libVLC backend)" "$(find apks -name 'vlc-*x86_64*.apk' | head -n1)"
+
+          echo "## Summary" >> "$REPORT"
+          echo "Failures: $FAILS" >> "$REPORT"
+          cat "$REPORT"
+          if [ "$FAILS" != "0" ]; then
+            echo "ERROR: $FAILS player(s) failed verification"
+            exit 1
+          fi
+
+      - name: Stop emulator
+        if: always()
+        shell: bash
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb emu kill 2>/dev/null || true
+          if [ -f "$EMULATOR_LOG_DIR/emulator.pid" ]; then
+            kill "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null || true
+          fi
+
+      - name: Collect logs into workspace
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p emu-logs
+          cp -r "$EMULATOR_LOG_DIR"/. emu-logs/ 2>/dev/null || true
+          ls -la emu-logs || true
+
+      - name: Upload verification report and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verification-report
+          path: |
+            verification-report.md
+            emu-logs/**
+          if-no-files-found: ignore
+
+      # Commit the report so failures stay readable without raw run logs.
+      - name: Commit verification report
+        if: failure() || cancelled()
+        run: |
+          if [ -f verification-report.md ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add verification-report.md
+            if ! git diff --cached --quiet; then
+              git commit -q -m "CI verification report (automated)"
+              git push origin "HEAD:${{ github.ref_name }}"
+            fi
+          fi
