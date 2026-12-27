@@ -27,7 +27,7 @@ jobs:
   emulator-test:
     name: Instrumentation tests (API 29 emulator)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -185,14 +185,34 @@ jobs:
           timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed || true
 
       - name: Run instrumentation tests
+        timeout-minutes: 25
         shell: bash
         run: |
           set -o pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          : > "$EMULATOR_LOG_DIR/gradle.log"
+          : > "$EMULATOR_LOG_DIR/preflight.log"
+          {
+            echo "== preflight $(date -Is) =="
+            adb devices
+            adb shell getprop sys.boot_completed
+            adb shell getprop ro.build.version.sdk
+          } >> "$EMULATOR_LOG_DIR/preflight.log" 2>&1 || true
           for attempt in 1 2; do
-            ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon 2>&1 | tee "$EMULATOR_LOG_DIR/gradle.log" && break
-            echo "Instrumentation attempt $attempt failed"
+            echo "=== gradle attempt $attempt $(date -Is) ===" | tee -a "$EMULATOR_LOG_DIR/gradle.log"
+            timeout 600 ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon --info 2>&1 | tee -a "$EMULATOR_LOG_DIR/gradle.log" && break
+            echo "Instrumentation attempt $attempt failed" | tee -a "$EMULATOR_LOG_DIR/gradle.log"
+            {
+              echo "== device snapshot after attempt $attempt =="
+              adb devices
+              adb shell pidof app.smoothplay || true
+              adb shell dumpsys activity activities 2>/dev/null | grep -i -m3 smoothplay || true
+            } >> "$EMULATOR_LOG_DIR/preflight.log" 2>&1 || true
+            pkill -f GradleDaemon || true
+            ./gradlew --stop >/dev/null 2>&1 || true
+            adb reconnect offline >/dev/null 2>&1 || true
             [ "$attempt" = "2" ] && exit 1
-            sleep 30
+            sleep 20
           done
 
       - name: Stop emulator
@@ -207,7 +227,7 @@ jobs:
       # Mirror the failure details into a committed diagnostics file so failures
       # stay readable without access to the raw run logs.
       - name: Commit emulator diagnostics
-        if: failure()
+        if: failure() || cancelled()
         run: |
           {
             echo "# Emulator test diagnostics"
@@ -215,7 +235,7 @@ jobs:
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Commit: ${{ github.sha }}"
             echo ""
-            for f in setup avd boot boot-wait gradle; do
+            for f in setup avd boot boot-wait preflight gradle; do
               echo "## $f log (errors + tail)"
               echo '```'
               grep -E "^e: |error:|FAILED|What went wrong|AssertionError|Exception|ERROR" "$EMULATOR_LOG_DIR/$f.log" 2>/dev/null | head -n 40 || true
@@ -239,7 +259,7 @@ jobs:
           fi
 
       - name: Collect emulator logs into workspace
-        if: failure()
+        if: failure() || cancelled()
         shell: bash
         run: |
           mkdir -p emu-logs
@@ -247,7 +267,7 @@ jobs:
           ls -la emu-logs || true
 
       - name: Upload emulator logs and test results
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: emulator-test-results
