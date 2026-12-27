@@ -1,7 +1,7 @@
 # Emulator test diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52087153437
-Commit: a370b998e27331cd4fdbc3dcff754969b8995fa4
+Run: https://github.com/har638/mpvRx/actions/runs/52087424061
+Commit: eec92c84e36ea25eba810b78869e49ef9db3a805
 
 ## setup log (errors + tail)
 ```
@@ -19,6 +19,11 @@ smoothplay-test
 ## boot log (errors + tail)
 ```
 ...tail...
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath /usr/local/lib/android/sdk/system-images/android-29/google_apis/x86_64/
+unknown option: -no-boot-animation
+please use -help for a list of valid options
 ```
 
 ## gradle log (errors + tail)
