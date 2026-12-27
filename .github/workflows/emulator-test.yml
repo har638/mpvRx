@@ -21,9 +21,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  EMULATOR_LOG_DIR: ${{ runner.temp }}/emu-logs
-
 jobs:
   emulator-test:
     name: Instrumentation tests (API 29 emulator)
@@ -74,6 +71,8 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          echo "EMULATOR_LOG_DIR=$RUNNER_TEMP/emu-logs" >> "$GITHUB_ENV"
+          export EMULATOR_LOG_DIR="$RUNNER_TEMP/emu-logs"
           mkdir -p "$EMULATOR_LOG_DIR"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
@@ -159,6 +158,14 @@ jobs:
             git push origin "HEAD:${{ github.ref_name }}"
           fi
 
+      - name: Collect emulator logs into workspace
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p emu-logs
+          cp -r "$EMULATOR_LOG_DIR"/. emu-logs/ 2>/dev/null || true
+          ls -la emu-logs || true
+
       - name: Upload emulator logs and test results
         if: failure()
         uses: actions/upload-artifact@v7
@@ -166,5 +173,5 @@ jobs:
           name: emulator-test-results
           path: |
             smoothplay/build/outputs/androidTest-results/**
-            ${{ runner.temp }}/emu-logs/**
+            emu-logs/**
           if-no-files-found: ignore
