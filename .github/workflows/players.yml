@@ -477,7 +477,7 @@ jobs:
             act=""; view=0; video=0; seen=1
           }
           seen && /A: android:name/ && act == "" {
-            s=$0; sub(/.*= "/, "", s); sub(/".*/, "", s); act=s
+            s=$0; sub(/.*="/, "", s); sub(/".*/, "", s); act=s
           }
           /android.intent.action.VIEW/ { view=1 }
           /android:mimeType/ && /video/ { video=1 }
