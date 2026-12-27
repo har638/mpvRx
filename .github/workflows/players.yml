@@ -169,7 +169,7 @@ jobs:
           try_listing "https://download.videolan.org/pub/videolan/vlc-android/" vlcandroid
           try_listing "https://download.videolan.org/pub/videolan/" parent
           find_apk() {
-            grep -oE 'href="[^"]+\.apk"' "$1" 2>/dev/null | sed 's/href="//; s/"$//' | grep "$2" | grep -v -i debug | sort -V | tail -n1
+            grep -oE 'href="[^"]+\.apk"' "$1" 2>/dev/null | sed 's/href="//; s/"$//' | grep "$2" | grep -v -i debug | sort -V | tail -n1 || true
           }
           arm=""; x86=""; base=""
           declare -A BASEOF=(
@@ -183,10 +183,26 @@ jobs:
               arm="$a"; x86="$x"; base="${BASEOF[$cand]}"; break
             fi
           done
+          subdir=""
+          if [ -z "$arm" ]; then
+            subdir=$(grep -oE 'href="[^"/]+/"' "$RUNNER_TEMP/vlc-vlcandroid.html" 2>/dev/null | sed 's/href="//; s/"$//; s:/$//' | grep -v '^\.\.' | sort -V | tail -n1 || true)
+            echo "vlc-android version subdir candidate: $subdir"
+            if [ -n "$subdir" ]; then
+              code_ver=$(curl -sSL --retry 2 -o "$RUNNER_TEMP/vlc-verdir.html" -w '%{http_code}' "https://download.videolan.org/pub/videolan/vlc-android/$subdir/" || echo ERR)
+              echo "vlcandroid/$subdir HTTP $code_ver" >> "$RUNNER_TEMP/vlc-probes.txt"
+              echo "probe verdir: HTTP $code_ver"
+              a=$(find_apk "$RUNNER_TEMP/vlc-verdir.html" 'arm64-v8a'); x=$(find_apk "$RUNNER_TEMP/vlc-verdir.html" 'x86_64')
+              if [ -n "$a" ] && [ -n "$x" ]; then
+                arm="$a"; x86="$x"; base="https://download.videolan.org/pub/videolan/vlc-android/$subdir"
+              fi
+            fi
+          fi
           echo "arm64 asset: $arm (base: $base)"
           echo "x86_64 asset: $x86"
           printf '%s\n' "$arm" > "$RUNNER_TEMP/vlc-arm.txt"
           printf '%s\n' "$x86" > "$RUNNER_TEMP/vlc-x86.txt"
+          printf '%s\n' "$base" > "$RUNNER_TEMP/vlc-base.txt"
+          printf '%s\n' "$subdir" > "$RUNNER_TEMP/vlc-subdir.txt"
           if [ -n "$arm" ] && [ -n "$x86" ]; then
             curl -sL --retry 3 -o dist/vlc-arm64-v8a.apk "$base/$arm"
             curl -sL --retry 3 -o dist/vlc-x86_64.apk "$base/$x86"
@@ -208,8 +224,8 @@ jobs:
               print("")
               print("parse-error: " + str(ex))
           PYEOF
-            fd_apk=$(sed -n 1p "$RUNNER_TEMP/fdroid-pick.txt")
-            fd_sha=$(sed -n 2p "$RUNNER_TEMP/fdroid-pick.txt")
+            fd_apk=$(sed -n 1p "$RUNNER_TEMP/fdroid-pick.txt" 2>/dev/null || true)
+            fd_sha=$(sed -n 2p "$RUNNER_TEMP/fdroid-pick.txt" 2>/dev/null || true)
             echo "F-Droid pick: apk=$fd_apk sha256=$fd_sha (index HTTP $code_fd)"
             if [ -z "$fd_apk" ]; then echo "ERROR: F-Droid index parse failed"; exit 1; fi
             curl -sL --retry 3 -o dist/vlc-arm64-v8a.apk "https://f-droid.org/repo/$fd_apk"
@@ -247,12 +263,13 @@ jobs:
             echo '```'
             echo "...probes..."
             cat "$RUNNER_TEMP/vlc-probes.txt" 2>/dev/null || true
-            echo "arm64 asset: $(cat "$RUNNER_TEMP/vlc-arm.txt" 2>/dev/null)"
+            echo "arm64 asset: $(cat "$RUNNER_TEMP/vlc-arm.txt" 2>/dev/null) (base: $(cat "$RUNNER_TEMP/vlc-base.txt" 2>/dev/null))"
             echo "x86_64 asset: $(cat "$RUNNER_TEMP/vlc-x86.txt" 2>/dev/null)"
-            echo "...apk hrefs per listing..."
-            for f in latest root vlcandroid parent; do echo "-- $f --"; grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-$f.html" 2>/dev/null | head -n 15 || true; done
-            echo "...parent listing head..."
-            head -n 40 "$RUNNER_TEMP/vlc-parent.html" 2>/dev/null || true
+            echo "vlc-android subdir: $(cat "$RUNNER_TEMP/vlc-subdir.txt" 2>/dev/null)"
+            echo "...all hrefs in vlc-android/ listing..."
+            grep -oE 'href="[^"]+"' "$RUNNER_TEMP/vlc-vlcandroid.html" 2>/dev/null | head -n 40 || true
+            echo "...apk hrefs in version-dir listing..."
+            grep -oE 'href="[^"]+\.apk"' "$RUNNER_TEMP/vlc-verdir.html" 2>/dev/null | head -n 30 || true
             echo "...fdroid pick (index HTTP $(cat "$RUNNER_TEMP/vlc-fdroid.code" 2>/dev/null))..."
             cat "$RUNNER_TEMP/fdroid-pick.txt" 2>/dev/null || echo "(no fdroid pick)"
             echo '```'
