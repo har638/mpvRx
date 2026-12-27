@@ -134,11 +134,11 @@ jobs:
             exit 1
           fi
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoothplay-test -no-window \
-            -gpu angle_indirect -no-snapshot -no-audio -cores 2 \
+            -gpu off -no-snapshot -no-audio -cores 2 \
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
           adb wait-for-device || true
-          for i in $(seq 1 60); do
+          for i in $(seq 1 90); do
             if ! kill -0 "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null; then
               echo "ERROR: emulator process died during boot"
               tail -n 60 "$EMULATOR_LOG_DIR/boot.log" || true
@@ -153,7 +153,7 @@ jobs:
             fi
             sleep 5
           done
-          echo "ERROR: emulator did not finish booting within 300s"
+          echo "ERROR: emulator did not finish booting within 450s"
           tail -n 40 "$EMULATOR_LOG_DIR/boot.log" || true
           exit 1
 
