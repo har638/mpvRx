@@ -1,7 +1,7 @@
 # Emulator test diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52128922824
-Commit: bf8e07b227bac9ff4626a3c63789a74d77d161fd
+Run: https://github.com/har638/mpvRx/actions/runs/52130540321
+Commit: 988007155cc713bff8fdc1fc0c8dcd110c4b8000
 
 ## setup log (errors + tail)
 ```
