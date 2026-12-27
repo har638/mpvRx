@@ -83,14 +83,25 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          echo "no" | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n smoothplay-test \
-            -k "system-images;android-29;google_apis;x86_64" -f 2>&1 | tee "$EMULATOR_LOG_DIR/avd.log"
+          # avdmanager asks follow-up questions (custom hardware profile, etc.);
+          # answer "no" to all of them so creation is fully non-interactive.
+          yes no 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n smoothplay-test \
+            -k "system-images;android-29;google_apis;x86_64" -f 2>&1 | tee "$EMULATOR_LOG_DIR/avd.log" || true
+          if ! "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd 2>/dev/null | grep -q "Name: smoothplay-test"; then
+            echo "ERROR: AVD creation failed"
+            exit 1
+          fi
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoothplay-test -no-window \
             -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-animation \
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
           adb wait-for-device
           for i in $(seq 1 60); do
+            if ! kill -0 "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null; then
+              echo "ERROR: emulator process died during boot"
+              tail -n 60 "$EMULATOR_LOG_DIR/boot.log" || true
+              exit 1
+            fi
             booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             echo "boot attempt $i: sys.boot_completed=$booted"
             if [ "$booted" = "1" ]; then
