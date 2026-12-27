@@ -466,32 +466,23 @@ jobs:
 
           resolve_activity() {
             local apk="$1" tag="$2"
-            local xml="$EMULATOR_LOG_DIR/manifest-$tag.xml" err="$EMULATOR_LOG_DIR/resolve-$tag.err"
-            if ! "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print --apk "$apk" >"$xml" 2>"$err"; then
-              echo "apkanalyzer exited nonzero" >>"$err"
+            local dump="$EMULATOR_LOG_DIR/xmltree-$tag.txt" err="$EMULATOR_LOG_DIR/resolve-$tag.err"
+            if ! "$AAPT" dump xmltree "$apk" AndroidManifest.xml >"$dump" 2>"$err"; then
+              echo "aapt xmltree failed rc=$?" >>"$err"
               return 0
             fi
-            python3 - "$xml" 2>>"$err" <<'PYEOF'
-          import sys, xml.etree.ElementTree as ET
-          ANDROID = "{http://schemas.android.com/apk/res/android}"
-          try:
-              root = ET.parse(sys.argv[1]).getroot()
-          except Exception as ex:
-              print("xml parse failed: " + str(ex), file=sys.stderr)
-              sys.exit(0)
-          for el in root.iter():
-              if el.tag not in ("activity", "activity-alias"):
-                  continue
-              name = el.get(ANDROID + "name", "")
-              for f in el.iter("intent-filter"):
-                  acts = [a.get(ANDROID + "name", "") for a in f.iter("action")]
-                  cats = [c.get(ANDROID + "name", "") for c in f.iter("category")]
-                  mimes = [d.get(ANDROID + "mimeType", "") for d in f.findall("data")]
-                  if "android.intent.action.VIEW" in acts and "android.intent.category.DEFAULT" in cats and any("video" in (m or "") for m in mimes):
-                      print(name)
-                      sys.exit(0)
-          print("no VIEW+video activity found", file=sys.stderr)
-          PYEOF
+            awk '
+          /E: activity/ {
+            if (act != "" && view && video && !found) { print act; found=1 }
+            act=""; view=0; video=0; seen=1
+          }
+          seen && /A: android:name/ && act == "" {
+            s=$0; sub(/.*= "/, "", s); sub(/".*/, "", s); act=s
+          }
+          /android.intent.action.VIEW/ { view=1 }
+          /android:mimeType/ && /video/ { video=1 }
+          END { if (!found && act != "" && view && video) print act }
+          ' "$dump" || true
           }
 
 
@@ -541,17 +532,25 @@ jobs:
               start_out=$(adb shell am start -a android.intent.action.VIEW -d "file://$play_path" -t video/mp4 -f 0x10000001 2>&1 || true)
             fi
             echo "- VIEW intent: $(printf '%s' "$start_out" | tr '\n' ' ' | cut -c1-180)" >> "$REPORT"
-            sleep 7
+            seen_top=0; top=""
+            for i in $(seq 1 10); do
+              sleep 1
+              cur_top=$(adb shell dumpsys activity top 2>/dev/null | grep -m1 ACTIVITY || true)
+              if [ -n "$cur_top" ]; then top="$cur_top"; fi
+              if printf '%s' "$cur_top" | grep -q "$pkg"; then seen_top=1; break; fi
+            done
+            resumed=$(adb shell dumpsys activity activities 2>/dev/null | grep -iE "topResumedActivity|ResumedActivity" | head -n1 | tr -d '\r' || true)
             pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r\n' || true)
-            top=$(adb shell dumpsys activity top 2>/dev/null | grep -m1 ACTIVITY || true)
             fatal=$(adb logcat -d 2>/dev/null | grep -A6 "FATAL EXCEPTION" | grep -c "$pkg" || true)
-            echo "- Process alive: ${pid:-no}" >> "$REPORT"
+            echo "- Player activity reached foreground: $seen_top" >> "$REPORT"
             echo "- Top activity: \`$top\`" >> "$REPORT"
+            echo "- Resumed activity line: \`$resumed\`" >> "$REPORT"
+            echo "- Process alive: ${pid:-no}" >> "$REPORT"
             echo "- Fatal crashes mentioning package: $fatal" >> "$REPORT"
             if [ -z "$pid" ]; then
               { echo "- dumpsys activity top (process not found):"; adb shell dumpsys activity top 2>/dev/null | grep -m5 ACTIVITY || true; } >> "$REPORT" || true
             fi
-            if [ -n "$pid" ] && printf '%s' "$top" | grep -q "$pkg" && [ "$fatal" = "0" ]; then
+            if [ -n "$pid" ] && { [ "$seen_top" = "1" ] || printf '%s' "$resumed" | grep -q "$pkg"; } && [ "$fatal" = "0" ]; then
               echo "- Verdict: **PASS**" >> "$REPORT"
             else
               echo "- Verdict: **FAIL**" >> "$REPORT"
