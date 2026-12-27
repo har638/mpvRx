@@ -137,30 +137,49 @@ jobs:
             -gpu off -no-snapshot -no-audio -cores 2 \
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
-          adb wait-for-device || true
+          : > "$EMULATOR_LOG_DIR/boot-wait.log"
+          SERIAL=emulator-5554
+          timeout 30 adb wait-for-device >> "$EMULATOR_LOG_DIR/boot-wait.log" 2>&1 || true
           booted_ok=0
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 40); do
             if ! kill -0 "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null; then
-              echo "ERROR: emulator process died during boot"
+              echo "ERROR: emulator process died during boot" | tee -a "$EMULATOR_LOG_DIR/boot-wait.log"
               tail -n 60 "$EMULATOR_LOG_DIR/boot.log" || true
               exit 1
             fi
-            # Guest-side wait: immune to host adb server restarts mid-boot.
-            if adb shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 2; done; echo BOOTED' 2>/dev/null | grep -q BOOTED; then
-              echo "Emulator booted (attempt $attempt)."
+            # The emulator restarts the host adb server after boot, which can
+            # leave the transport stuck "offline"; reconnect revives it.
+            adb reconnect offline >/dev/null 2>&1 || true
+            devs=$(timeout 10 adb devices 2>&1 | tr '\n' ';' || true)
+            val=$(timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            echo "attempt $attempt: devices=[$devs] sys.boot_completed=[$val]" >> "$EMULATOR_LOG_DIR/boot-wait.log"
+            if [ "$val" = "1" ]; then
+              echo "Emulator booted (attempt $attempt)." >> "$EMULATOR_LOG_DIR/boot-wait.log"
               booted_ok=1
               break
             fi
-            echo "boot attempt $attempt: not ready yet"
-            adb wait-for-device || true
+            # Guest-side wait as a fallback (POSIX test for mksh safety).
+            if timeout 25 adb -s "$SERIAL" shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done; echo BOOTED' 2>/dev/null | grep -q BOOTED; then
+              echo "Guest-side boot confirmed (attempt $attempt)." >> "$EMULATOR_LOG_DIR/boot-wait.log"
+              booted_ok=1
+              break
+            fi
+            if [ "$attempt" = "15" ]; then
+              echo "attempt $attempt: restarting adb server" >> "$EMULATOR_LOG_DIR/boot-wait.log"
+              adb kill-server >/dev/null 2>&1 || true
+              adb start-server >/dev/null 2>&1 || true
+              timeout 30 adb wait-for-device >/dev/null 2>&1 || true
+            fi
             sleep 5
           done
+          cat "$EMULATOR_LOG_DIR/boot-wait.log"
           if [ "$booted_ok" != "1" ]; then
             echo "ERROR: emulator did not finish booting"
             tail -n 40 "$EMULATOR_LOG_DIR/boot.log" || true
             exit 1
           fi
-          adb devices
+          timeout 10 adb devices
+          timeout 15 adb -s "$SERIAL" shell getprop sys.boot_completed
 
       - name: Run instrumentation tests
         shell: bash
@@ -193,7 +212,7 @@ jobs:
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Commit: ${{ github.sha }}"
             echo ""
-            for f in setup avd boot gradle; do
+            for f in setup avd boot boot-wait gradle; do
               echo "## $f log (errors + tail)"
               echo '```'
               grep -E "^e: |error:|FAILED|What went wrong|AssertionError|Exception|ERROR" "$EMULATOR_LOG_DIR/$f.log" 2>/dev/null | head -n 40 || true
