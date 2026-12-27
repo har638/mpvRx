@@ -1,6 +1,8 @@
 package app.smoothplay
 
 import android.content.ContentUris
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -30,6 +32,7 @@ import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +40,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.MPVNode
 import java.io.File
+import java.io.FileInputStream
 import java.net.URLDecoder
 import java.util.Locale
 import kotlin.math.abs
@@ -82,6 +86,14 @@ class PlayerActivity : AppCompatActivity() {
   private var autoPausedByLifecycle = false
   private var controlsVisible = true
   private var subtitleDialog: AlertDialog? = null
+  private lateinit var settings: SettingsStore
+  private var ladder: List<OutputConfig> =
+    PlaybackLadder.ladderFor(VideoOutputSetting.AUTO, DecoderSetting.AUTO)
+  private var ladderIndex = 0
+  private var currentPlayable: String? = null
+  private var videoParamsSeen = false
+  private var loadHealthy = false
+  private val audioExtensions = setOf("mp3", "aac", "m4a", "wav", "flac", "ogg", "opus", "oga")
 
   // Playlist: either local video ids (browser mode) or playable URLs (links/m3u).
   private var ids: LongArray? = null
@@ -110,7 +122,7 @@ class PlayerActivity : AppCompatActivity() {
         if (!mpvCreated) return false
         currentZoom = (currentZoom + (detector.scaleFactor - 1.0)).coerceIn(-1.0, 4.0)
         try {
-          MPVLib.command("set", "video-zoom", String.format(Locale.US, "%.3f", currentZoom))
+          safeCommand("set", "video-zoom", String.format(Locale.US, "%.3f", currentZoom))
         } catch (e: Exception) {
           // mpv not ready yet; zoom applies to the next pinch.
         }
@@ -140,7 +152,7 @@ class PlayerActivity : AppCompatActivity() {
               runOnUiThread {
                 if (!eofAdvanceHandled) {
                   eofAdvanceHandled = true
-                  if (index + 1 < playlistSize()) playIndex(index + 1, fromEndOfFile = true)
+                  if (settings.autoNext && index + 1 < playlistSize()) playIndex(index + 1, fromEndOfFile = true)
                 }
               }
             }
@@ -165,7 +177,15 @@ class PlayerActivity : AppCompatActivity() {
         }
       }
 
-      override fun eventProperty(property: String, value: MPVNode) {}
+      override fun eventProperty(property: String, value: MPVNode) {
+        if (property == "video-params") {
+          runOnUiThread {
+            videoParamsSeen = true
+            loadHealthy = true
+            handler.removeCallbacks(videoWatchdogRunnable)
+          }
+        }
+      }
 
       override fun event(eventId: Int, data: MPVNode) = onMpvEvent(eventId, data)
     }
@@ -192,6 +212,14 @@ class PlayerActivity : AppCompatActivity() {
     }
 
   private val hideControlsRunnable = Runnable { if (!paused) hideControls() }
+  private val loadWatchdogRunnable = Runnable {
+    if (pendingLoad && !fileLoaded) failCurrentLoad("Timed out waiting for the file to open")
+  }
+  private val videoWatchdogRunnable = Runnable {
+    if (fileLoaded && !videoParamsSeen && !isAudioOnlyCurrent()) {
+      failCurrentLoad("The decoder produced no video output")
+    }
+  }
   private val hideFeedbackRunnable = Runnable { centerFeedback.visibility = View.GONE }
   private val singleTapRunnable = Runnable { toggleControls() }
   private val longPressRunnable =
@@ -205,15 +233,19 @@ class PlayerActivity : AppCompatActivity() {
     object : Runnable {
       override fun run() {
         if (holdSeekDir == 0 || !fileLoaded) return
-        seekRelative(holdSeekDir * 5.0)
+        seekRelative(holdSeekDir * maxOf(2.0, settings.seekStepSeconds / 2.0))
         handler.postDelayed(this, 220L)
       }
     }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    settings = SettingsStore(this)
+    rebuildLadder()
     setContentView(R.layout.player)
-    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    if (settings.keepScreenOn) {
+      window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
     windowController.systemBarsBehavior =
       WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
@@ -290,6 +322,7 @@ class PlayerActivity : AppCompatActivity() {
 
   override fun onResume() {
     super.onResume()
+    if (::settings.isInitialized) rebuildLadder()
     if (!controlsVisible) hideSystemBars()
     if (autoPausedByLifecycle && mpvCreated) {
       autoPausedByLifecycle = false
@@ -317,11 +350,16 @@ class PlayerActivity : AppCompatActivity() {
   private fun initMpv() {
     try {
       MPVLib.create(applicationContext)
-      // Battery-first profile: HW decode with SW fallback (needed for 10-bit/AV1
-      // on this phone), small cache, keyframe seeks, no shaders/HDR/Vulkan.
-      MPVLib.setOptionString("vo", "gpu")
-      MPVLib.setOptionString("gpu-api", "opengl")
-      MPVLib.setOptionString("hwdec", "mediacodec,mediacodec-copy,no")
+      // Battery-first profile, mirroring mpvRx's proven setup. gpu-context=android
+      // is required for the OpenGL vo to init reliably on this device class.
+      // HW decode first with SW fallback (10-bit HEVC/H264, AV1), small cache,
+      // keyframe seeks, framedrop instead of heat, no shaders/HDR/Vulkan.
+      val initial = ladder[ladderIndex]
+      MPVLib.setOptionString("vo", initial.vo)
+      MPVLib.setOptionString("gpu-api", initial.gpuApi)
+      MPVLib.setOptionString("gpu-context", initial.gpuContext)
+      MPVLib.setOptionString("hwdec", initial.hwdec)
+      MPVLib.setOptionString("framedrop", "vo")
       MPVLib.setOptionString("cache", "yes")
       MPVLib.setOptionString("demuxer-max-bytes", "33554432")
       MPVLib.setOptionString("demuxer-max-back-bytes", "16777216")
@@ -335,12 +373,14 @@ class PlayerActivity : AppCompatActivity() {
       MPVLib.observeProperty("eof-reached", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
       MPVLib.observeProperty("time-pos", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
       MPVLib.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+      MPVLib.observeProperty("video-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
       mpvCreated = true
       surfaceView.holder.addCallback(surfaceCallback)
       if (surfaceView.holder.surface?.isValid == true) attachSurface(surfaceView.holder)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       Log.e("SmoothPlay", "mpv init failed", e)
-      showFeedback("Player failed to start on this device")
+      mpvCreated = false
+      showPlaybackError("The player engine failed to start (${e.javaClass.simpleName})")
     }
   }
 
@@ -366,6 +406,12 @@ class PlayerActivity : AppCompatActivity() {
           pendingLoad = false
           consecutiveFailures = 0
           eofAdvanceHandled = false
+          handler.removeCallbacks(loadWatchdogRunnable)
+          if (isAudioOnlyCurrent()) {
+            loadHealthy = true
+          } else {
+            handler.postDelayed(videoWatchdogRunnable, 5000L)
+          }
           if (resumePosSec > 2f) cmdSeekAbsolute(resumePosSec.toDouble())
           setPaused(false)
           hideFeedback()
@@ -376,19 +422,25 @@ class PlayerActivity : AppCompatActivity() {
           // 0 = finished naturally, 2 = error. Anything else is our own stop/loadfile.
           when (reason) {
             0 ->
-              if (index + 1 < playlistSize()) {
+              if (settings.autoNext && index + 1 < playlistSize()) {
                 playIndex(index + 1, fromEndOfFile = true)
               } else {
                 setPaused(true)
                 showControls(autoHide = false)
               }
             2 -> {
-              consecutiveFailures++
-              if (consecutiveFailures < 3 && index + 1 < playlistSize()) {
-                playIndex(index + 1, fromEndOfFile = true)
+              if (!loadHealthy) {
+                // Failed under the current output settings: retry the same file
+                // with the next method before giving up on it.
+                failCurrentLoad("This file failed to load")
               } else {
-                showFeedback("Can't play this file")
-                showControls(autoHide = false)
+                consecutiveFailures++
+                if (consecutiveFailures < 3 && index + 1 < playlistSize()) {
+                  playIndex(index + 1, fromEndOfFile = true)
+                } else {
+                  showFeedback("Can't play this file")
+                  showControls(autoHide = false)
+                }
               }
             }
           }
@@ -494,7 +546,7 @@ class PlayerActivity : AppCompatActivity() {
     lastSeekCommanded = -1.0
     currentZoom = 0.0
     try {
-      MPVLib.command("set", "video-zoom", "0")
+      safeCommand("set", "video-zoom", "0")
     } catch (e: Exception) {
       // mpv may not be created yet on the very first load.
     }
@@ -507,12 +559,12 @@ class PlayerActivity : AppCompatActivity() {
       if (id == null) return
       currentKey = "id:$id"
       currentName = queryDisplayName(id) ?: "Video $id"
-      resumePosSec = resume.load(currentKey)
+      resumePosSec = if (settings.resumeEnabled) resume.load(currentKey) else 0f
       titleText.text = currentName
       Thread {
         val path = MediaQuery.resolvePath(contentResolver, id)
         val playable =
-          if (path != null && File(path).exists()) {
+          if (path != null && isReadableFile(path)) {
             path
           } else {
             copyContentToCache(uriForId(id))
@@ -527,7 +579,7 @@ class PlayerActivity : AppCompatActivity() {
     val url = urls.getOrNull(index) ?: return
     currentKey = url
     currentName = displayNameForUrl(url)
-    resumePosSec = resume.load(url)
+    resumePosSec = if (settings.resumeEnabled) resume.load(url) else 0f
     titleText.text = currentName
     if (url.startsWith("content://")) {
       Thread {
@@ -543,17 +595,106 @@ class PlayerActivity : AppCompatActivity() {
 
   private fun loadfileIntoMpv(playable: String) {
     if (isFinishing || isDestroyed || !mpvCreated) return
-    try {
-      MPVLib.command("loadfile", playable, "replace")
+    currentPlayable = playable
+    if (safeCommand("loadfile", playable, "replace")) {
       pendingLoad = true
-    } catch (e: Exception) {
-      onLoadFailed()
+      fileLoaded = false
+      videoParamsSeen = false
+      loadHealthy = false
+      handler.removeCallbacks(loadWatchdogRunnable)
+      handler.removeCallbacks(videoWatchdogRunnable)
+      val timeoutMs = if (playable.startsWith("http")) 20_000L else 9_000L
+      handler.postDelayed(loadWatchdogRunnable, timeoutMs)
+    } else {
+      failCurrentLoad("The player engine rejected this file")
     }
   }
 
-  private fun onLoadFailed() {
-    showFeedback("Can't open this file")
+  private fun rebuildLadder() {
+    ladder = PlaybackLadder.ladderFor(settings.videoOutput, settings.decoder)
+    ladderIndex = ladderIndex.coerceIn(0, ladder.size - 1)
+  }
+
+  private fun applyOutputConfig(config: OutputConfig) {
+    safeCommand("set", "vo", config.vo)
+    safeCommand("set", "gpu-api", config.gpuApi)
+    safeCommand("set", "gpu-context", config.gpuContext)
+    safeCommand("set", "hwdec", config.hwdec)
+  }
+
+  private fun failCurrentLoad(reason: String) {
+    if (ladderIndex < ladder.size - 1) {
+      ladderIndex++
+      val config = ladder[ladderIndex]
+      applyOutputConfig(config)
+      showFeedback("Retrying with ${config.label}")
+      val playable = currentPlayable
+      if (playable != null) {
+        loadfileIntoMpv(playable)
+      } else {
+        showPlaybackError(reason)
+      }
+    } else {
+      showPlaybackError(reason)
+    }
+  }
+
+  private fun isAudioOnlyCurrent(): Boolean {
+    val ext = currentName.lowercase().substringAfterLast('.', "")
+    return ext in audioExtensions
+  }
+
+  private fun isReadableFile(path: String): Boolean =
+    try {
+      FileInputStream(File(path)).close()
+      true
+    } catch (e: Throwable) {
+      false
+    }
+
+  private fun showPlaybackError(reason: String) {
+    if (isFinishing || isDestroyed) return
+    val tried = ladder.take(ladderIndex + 1).joinToString("\n• ") { it.label }
+    val source =
+      currentPlayable?.let { if (it.startsWith("http")) "streaming link" else "local file" }
+        ?: "unknown source"
+    val message = buildString {
+      append("\u201C").append(currentName.ifBlank { "This video" }).append("\u201D won't play.\n\n")
+      append("Reason: ").append(reason).append("\n")
+      append("Source: ").append(source).append("\n\n")
+      append("Video methods tried:\n• ").append(tried)
+    }
+    AlertDialog.Builder(this)
+      .setTitle("Couldn't play this video")
+      .setMessage(message)
+      .setPositiveButton("Copy debug info") { _, _ -> copyDebugInfo(reason) }
+      .setNeutralButton("Close", null)
+      .show()
     showControls(autoHide = false)
+  }
+
+  private fun copyDebugInfo(reason: String) {
+    val info = buildString {
+      append("SmoothPlay debug\n")
+      append("file: ").append(currentName).append("\n")
+      append("source: ").append(currentPlayable ?: "?").append("\n")
+      append("reason: ").append(reason).append("\n")
+      append("output tried: ").append(ladder.getOrNull(ladderIndex)?.label ?: "?").append("\n")
+      append("output setting: ").append(settings.videoOutput.name).append("\n")
+      append("decoder setting: ").append(settings.decoder.name).append("\n")
+      append("device: ").append(android.os.Build.MANUFACTURER).append(" ")
+      append(android.os.Build.MODEL)
+      append(" (Android ").append(android.os.Build.VERSION.RELEASE)
+      append(", API ").append(android.os.Build.VERSION.SDK_INT).append(")\n")
+    }
+    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText("SmoothPlay debug", info))
+    Toast.makeText(this, "Debug info copied — paste it back to your developer", Toast.LENGTH_SHORT)
+      .show()
+  }
+
+  private fun onLoadFailed() {
+    showPlaybackError("Couldn't open the file. Storage permission may be missing.")
   }
 
   private fun copyContentToCache(uri: Uri): String? =
@@ -645,7 +786,7 @@ class PlayerActivity : AppCompatActivity() {
     syncPlayButton()
     if (mpvCreated) {
       try {
-        MPVLib.command("set", "pause", if (value) "yes" else "no")
+        safeCommand("set", "pause", if (value) "yes" else "no")
       } catch (e: Exception) {
         // mpv busy; the pause property observer will reconcile the button.
       }
@@ -657,10 +798,18 @@ class PlayerActivity : AppCompatActivity() {
     btnPlay.text = if (paused) "Play" else "Pause"
   }
 
+  private fun safeCommand(vararg args: String): Boolean =
+    try {
+      MPVLib.command(*args)
+      true
+    } catch (e: Throwable) {
+      false
+    }
+
   private fun cmdSeekAbsolute(seconds: Double) {
     if (!mpvCreated || seconds < 0) return
     try {
-      MPVLib.command("seek", String.format(Locale.US, "%.3f", seconds), "absolute")
+      safeCommand("seek", String.format(Locale.US, "%.3f", seconds), "absolute")
     } catch (e: Exception) {
       // Seeking before load is dropped by mpv; FILE_LOADED applies resume.
     }
@@ -669,7 +818,7 @@ class PlayerActivity : AppCompatActivity() {
   private fun seekRelative(seconds: Double) {
     if (!mpvCreated || !fileLoaded) return
     try {
-      MPVLib.command("seek", String.format(Locale.US, "%.3f", seconds), "relative")
+      safeCommand("seek", String.format(Locale.US, "%.3f", seconds), "relative")
     } catch (e: Exception) {
       return
     }
@@ -689,6 +838,10 @@ class PlayerActivity : AppCompatActivity() {
 
   private fun saveResume() {
     if (currentKey.isBlank() || !::resume.isInitialized) return
+    if (::settings.isInitialized && !settings.resumeEnabled) {
+      resume.clear(currentKey)
+      return
+    }
     val pos = currentPosSec
     val dur = currentDurSec
     if (pos > 3.0 && (dur <= 0 || dur - pos > 8.0)) {
@@ -840,8 +993,8 @@ class PlayerActivity : AppCompatActivity() {
       handler.removeCallbacks(singleTapRunnable)
       lastTapTime = 0L
       when {
-        x < width / 3f -> seekRelative(-10.0)
-        x > width * 2f / 3f -> seekRelative(10.0)
+        x < width / 3f -> seekRelative(-settings.seekStepSeconds.toDouble())
+        x > width * 2f / 3f -> seekRelative(settings.seekStepSeconds.toDouble())
         else -> togglePlay()
       }
     } else {
@@ -945,8 +1098,14 @@ class PlayerActivity : AppCompatActivity() {
       progress.visibility = View.VISIBLE
       status.text = "Searching Wyzie…"
       Thread {
-        var found = WyzieSearch.search(query, parsed.season, parsed.episode, "en")
-        if (found.isEmpty()) {
+        val language = settings.subtitleLanguage
+        var found =
+          if (language.isBlank()) {
+            WyzieSearch.search(query, parsed.season, parsed.episode, "")
+          } else {
+            WyzieSearch.search(query, parsed.season, parsed.episode, language)
+          }
+        if (found.isEmpty() && language.isNotBlank()) {
           found = WyzieSearch.search(query, parsed.season, parsed.episode, "")
         }
         val finalResults = found
@@ -983,7 +1142,7 @@ class PlayerActivity : AppCompatActivity() {
     listView.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
       val subtitle = results.getOrNull(position) ?: return@OnItemClickListener
       try {
-        MPVLib.command("sub-add", subtitle.url, "select")
+        safeCommand("sub-add", subtitle.url, "select")
         showFeedback("Subtitle loaded")
         dialog.dismiss()
       } catch (e: Exception) {

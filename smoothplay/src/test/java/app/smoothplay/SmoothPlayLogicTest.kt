@@ -51,4 +51,43 @@ class SmoothPlayLogicTest {
     assertEquals("0:00", Fmt.durationSec(-5.0))
     assertEquals("0:00", Fmt.durationSec(Double.NaN))
   }
+
+  @Test
+  fun `auto ladder starts with OpenGL hardware and ends with software`() {
+    val ladder = PlaybackLadder.ladderFor(VideoOutputSetting.AUTO, DecoderSetting.AUTO)
+    assertEquals("gpu", ladder.first().vo)
+    assertEquals("opengl", ladder.first().gpuApi)
+    assertEquals("mediacodec,mediacodec-copy,no", ladder.first().hwdec)
+    assertEquals("no", ladder.last().hwdec)
+    assertTrue(ladder.any { it.vo == "mediacodec_embedded" })
+    assertTrue(ladder.all { it.gpuContext == "android" })
+  }
+
+  @Test
+  fun `OpenGL setting never uses MediaCodec surface`() {
+    val ladder = PlaybackLadder.ladderFor(VideoOutputSetting.OPENGL, DecoderSetting.AUTO)
+    assertTrue(ladder.none { it.vo == "mediacodec_embedded" })
+    assertEquals("gpu", ladder.first().vo)
+  }
+
+  @Test
+  fun `MediaCodec setting starts with embedded surface and plain mediacodec`() {
+    val ladder = PlaybackLadder.ladderFor(VideoOutputSetting.MEDIACODEC, DecoderSetting.AUTO)
+    assertEquals("mediacodec_embedded", ladder.first().vo)
+    assertEquals("mediacodec", ladder.first().hwdec)
+  }
+
+  @Test
+  fun `software only decoder means a single software rung`() {
+    val ladder = PlaybackLadder.ladderFor(VideoOutputSetting.AUTO, DecoderSetting.SOFTWARE_ONLY)
+    assertEquals(1, ladder.size)
+    assertEquals("no", ladder[0].hwdec)
+  }
+
+  @Test
+  fun `unknown setting names fall back to defaults`() {
+    assertEquals(VideoOutputSetting.AUTO, VideoOutputSetting.fromName("bogus"))
+    assertEquals(VideoOutputSetting.AUTO, VideoOutputSetting.fromName(null))
+    assertEquals(DecoderSetting.AUTO, DecoderSetting.fromName(null))
+  }
 }

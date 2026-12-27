@@ -31,6 +31,9 @@ class MainActivity : AppCompatActivity() {
     list.setHasFixedSize(true)
 
     findViewById<Button>(R.id.open_link).setOnClickListener { showLinkDialog() }
+    findViewById<Button>(R.id.settings_button).setOnClickListener {
+      startActivity(Intent(this, SettingsActivity::class.java))
+    }
 
     val permission =
       if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
