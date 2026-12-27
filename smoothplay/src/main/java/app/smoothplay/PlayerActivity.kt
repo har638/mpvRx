@@ -34,8 +34,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import is.xyz.mpv.MPVLib
-import is.xyz.mpv.MPVNode
+import `is`.xyz.mpv.MPVLib
+import `is`.xyz.mpv.MPVNode
 import java.io.File
 import java.net.URLDecoder
 import java.util.Locale
@@ -423,7 +423,7 @@ class PlayerActivity : AppCompatActivity() {
     index = 0
 
     val idArray = intent.getLongArrayExtra(EXTRA_IDS)
-    if (!idArray.isNullOrEmpty()) {
+    if (idArray != null && idArray.isNotEmpty()) {
       ids = idArray
       index = intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, idArray.size - 1)
       loadCurrent()

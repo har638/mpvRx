@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
     val edit =
       EditText(this).apply {
         hint = getString(R.string.link_hint)
-        importantForAutofill = Activity.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         isSingleLine = true
       }
     AlertDialog.Builder(this)
