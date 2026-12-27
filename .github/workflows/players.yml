@@ -463,18 +463,28 @@ jobs:
             echo ""
           } > "$REPORT"
           adb shell mkdir -p /sdcard/Movies >/dev/null 2>&1 || true
-          adb push test-assets/sample.mp4 /sdcard/Movies/sample.mp4 >/dev/null 2>&1 || true
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/sample.mp4 >/dev/null 2>&1 || true
-          media_id=""
-          for i in 1 2 3; do
-            media_id=$(adb shell content query --uri content://media/external/video/media --projection _id:_data 2>/dev/null | grep 'sample.mp4' | grep -oE '_id=[0-9]+' | head -n1 | cut -d= -f2 | tr -d '\r' || true)
-            [ -n "$media_id" ] && break
-            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/sample.mp4 >/dev/null 2>&1 || true
-            sleep 3
-          done
-          if [ -n "$media_id" ]; then PLAY_URI="content://media/external/video/media/$media_id"; else PLAY_URI="file:///sdcard/Movies/sample.mp4"; fi
-          echo "- Playback URI: \`$PLAY_URI\`" >> "$REPORT"
-          echo "" >> "$REPORT"
+
+          resolve_activity() {
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print --apk "$1" 2>/dev/null | python3 -c '
+          import sys, xml.etree.ElementTree as ET
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+          try:
+              root = ET.fromstring(sys.stdin.read())
+          except Exception:
+              sys.exit(0)
+          for el in root.iter():
+              if el.tag not in ("activity", "activity-alias"):
+                  continue
+              name = el.get(ANDROID + "name", "")
+              for f in el.iter("intent-filter"):
+                  acts = [a.get(ANDROID + "name", "") for a in f.iter("action")]
+                  cats = [c.get(ANDROID + "name", "") for c in f.iter("category")]
+                  mimes = [d.get(ANDROID + "mimeType", "") for d in f.findall("data")]
+                  if "android.intent.action.VIEW" in acts and "android.intent.category.DEFAULT" in cats and any("video" in (m or "") for m in mimes):
+                      print(name)
+                      sys.exit(0)
+          ' || true
+          }
 
           check_one() {
             label="$1"; apk="$2"
@@ -503,7 +513,16 @@ jobs:
             fi
             echo "- Install: OK" >> "$REPORT"
             adb shell pm grant "$pkg" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-            start_out=$(adb shell am start -a android.intent.action.VIEW -d "$PLAY_URI" -t video/mp4 -f 0x10000001 2>&1 || true)
+            activity=$(resolve_activity "$apk" || true)
+            play_path="/sdcard/Android/data/$pkg/files/sample.mp4"
+            adb push test-assets/sample.mp4 "$play_path" >/dev/null 2>&1 || true
+            echo "- Resolved player activity: \`\${activity:-<none, implicit fallback>}\`" >> "$REPORT"
+            echo "- Playback URI: \`file://$play_path\`" >> "$REPORT"
+            if [ -n "$activity" ]; then
+              start_out=$(adb shell am start -a android.intent.action.VIEW -d "file://$play_path" -t video/mp4 -n "$pkg/$activity" -f 0x10000001 2>&1 || true)
+            else
+              start_out=$(adb shell am start -a android.intent.action.VIEW -d "file://$play_path" -t video/mp4 -f 0x10000001 2>&1 || true)
+            fi
             echo "- VIEW intent: $(printf '%s' "$start_out" | tr '\n' ' ' | cut -c1-180)" >> "$REPORT"
             sleep 7
             pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r\n' || true)
