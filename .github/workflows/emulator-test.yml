@@ -138,24 +138,29 @@ jobs:
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
           adb wait-for-device || true
-          for i in $(seq 1 90); do
+          booted_ok=0
+          for attempt in $(seq 1 30); do
             if ! kill -0 "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null; then
               echo "ERROR: emulator process died during boot"
               tail -n 60 "$EMULATOR_LOG_DIR/boot.log" || true
               exit 1
             fi
-            booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
-            echo "boot attempt $i: sys.boot_completed=$booted"
-            if [ "$booted" = "1" ]; then
-              echo "Emulator booted."
-              adb devices
-              exit 0
+            # Guest-side wait: immune to host adb server restarts mid-boot.
+            if adb shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 2; done; echo BOOTED' 2>/dev/null | grep -q BOOTED; then
+              echo "Emulator booted (attempt $attempt)."
+              booted_ok=1
+              break
             fi
+            echo "boot attempt $attempt: not ready yet"
+            adb wait-for-device || true
             sleep 5
           done
-          echo "ERROR: emulator did not finish booting within 450s"
-          tail -n 40 "$EMULATOR_LOG_DIR/boot.log" || true
-          exit 1
+          if [ "$booted_ok" != "1" ]; then
+            echo "ERROR: emulator did not finish booting"
+            tail -n 40 "$EMULATOR_LOG_DIR/boot.log" || true
+            exit 1
+          fi
+          adb devices
 
       - name: Run instrumentation tests
         shell: bash
