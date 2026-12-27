@@ -1,7 +1,7 @@
 # Emulator test diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52087662066
-Commit: 1227d5e7c8533960293c91f4f949b9b9c557bc41
+Run: https://github.com/har638/mpvRx/actions/runs/52088416910
+Commit: cd37ea966ccf44579800f1ba8d58025ed73598d3
 
 ## setup log (errors + tail)
 ```
@@ -18,9 +18,9 @@ smoothplay-test
 
 ## boot log (errors + tail)
 ```
+ERROR        | gpuChoiceBasedOnGpuOptions: Selected GPU option 'angle_indirect' is not valid, switching to 'auto' mode.
 ERROR        | Unable to connect to adb daemon on port: 5037
-ERROR        | Failed to create EGL fence sync: 12288
-ERROR        | Failed to create EGL fence sync: 12288
+ERROR        | Setting read-only feature 'GLAsyncSwap' to '0'
 ERROR        | Failed to create EGL fence sync: 12288
 ERROR        | Failed to create EGL fence sync: 12288
 ERROR        | Failed to create EGL fence sync: 12288
@@ -109,13 +109,13 @@ ERROR        | Failed to create EGL fence sync: 12288
 /buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
 /buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
 ERROR        | Failed to create EGL fence sync: 12288
-INFO         | Boot completed in 43102 ms
+INFO         | Boot completed in 37739 ms
 INFO         | Increasing screen off timeout, logcat buffer size to 2M.
 ERROR        | Unable to connect to adb daemon on port: 5037
 WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put system screen_off_timeout 2147483647 ' failed: '* daemon not running; starting now at tcp:5037
 * daemon started successfully
 adb: device offline'
-INFO         | Wait for emulator (pid 2739) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 2523) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 USER_INFO    | Snapshots have been disabled by the user, save request is ignored.
 INFO         | Saving snapshot 'default_boot' took 0 ms
