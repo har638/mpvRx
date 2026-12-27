@@ -137,14 +137,14 @@ jobs:
             -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-animation -cores 2 \
             > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
           echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
-          adb wait-for-device
+          adb wait-for-device || true
           for i in $(seq 1 60); do
             if ! kill -0 "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null; then
               echo "ERROR: emulator process died during boot"
               tail -n 60 "$EMULATOR_LOG_DIR/boot.log" || true
               exit 1
             fi
-            booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             echo "boot attempt $i: sys.boot_completed=$booted"
             if [ "$booted" = "1" ]; then
               echo "Emulator booted."
