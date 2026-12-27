@@ -1,8 +1,9 @@
 name: Emulator tests
 
 # Runs the instrumentation suite on an API 29 x86_64 emulator (Android 10,
-# matching the target device). The first step verifies the libmpv AAR ships
-# x86_64 native libs; without them the emulator cannot load the engine.
+# matching the target device). The emulator is managed manually (sdkmanager +
+# avdmanager + emulator CLI) so every phase is logged and diagnosable from the
+# committed diagnostics file. First verifies the libmpv AAR ships x86_64 libs.
 on:
   workflow_dispatch:
   push:
@@ -19,6 +20,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  EMULATOR_LOG_DIR: ${{ runner.temp }}/emu-logs
 
 jobs:
   emulator-test:
@@ -66,24 +70,63 @@ jobs:
           unzip -l "${RUNNER_TEMP}/aar/mpvlib.aar" | grep -E "jni/x86_64/libmpv\.so" >/dev/null \
             || { echo "ERROR: x86_64 libmpv missing - emulator tests cannot run on x86_64 images."; exit 1; }
 
-      - name: Run instrumentation tests on emulator
-        uses: reactivecircus/android-emulator-runner@v2.38.0
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          profile: Nexus 6
-          script: |
-            set -o pipefail
-            for attempt in 1 2; do
-              ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon 2>&1 | tee "${RUNNER_TEMP}/emu.log" && break
-              echo "Instrumentation attempt $attempt failed"
-              [ "$attempt" = "2" ] && exit 1
-              sleep 30
-            done
+      - name: Install emulator and system image
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p "$EMULATOR_LOG_DIR"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "emulator" "platform-tools" "system-images;android-29;google_apis;x86_64" \
+            2>&1 | tee "$EMULATOR_LOG_DIR/setup.log"
 
-      # JUnit XML carries the failure messages; mirror a slice into a committed
-      # diagnostics file so failures stay readable without raw log access.
+      - name: Create AVD and boot emulator
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "no" | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n smoothplay-test \
+            -k "system-images;android-29;google_apis;x86_64" -f 2>&1 | tee "$EMULATOR_LOG_DIR/avd.log"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoothplay-test -no-window \
+            -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-animation \
+            > "$EMULATOR_LOG_DIR/boot.log" 2>&1 &
+          echo $! > "$EMULATOR_LOG_DIR/emulator.pid"
+          adb wait-for-device
+          for i in $(seq 1 60); do
+            booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            echo "boot attempt $i: sys.boot_completed=$booted"
+            if [ "$booted" = "1" ]; then
+              echo "Emulator booted."
+              adb devices
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "ERROR: emulator did not finish booting within 300s"
+          tail -n 40 "$EMULATOR_LOG_DIR/boot.log" || true
+          exit 1
+
+      - name: Run instrumentation tests
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2; do
+            ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon 2>&1 | tee "$EMULATOR_LOG_DIR/gradle.log" && break
+            echo "Instrumentation attempt $attempt failed"
+            [ "$attempt" = "2" ] && exit 1
+            sleep 30
+          done
+
+      - name: Stop emulator
+        if: always()
+        shell: bash
+        run: |
+          adb emu kill 2>/dev/null || true
+          if [ -f "$EMULATOR_LOG_DIR/emulator.pid" ]; then
+            kill "$(cat "$EMULATOR_LOG_DIR/emulator.pid")" 2>/dev/null || true
+          fi
+
+      # Mirror the failure details into a committed diagnostics file so failures
+      # stay readable without access to the raw run logs.
       - name: Commit emulator diagnostics
         if: failure()
         run: |
@@ -93,20 +136,19 @@ jobs:
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Commit: ${{ github.sha }}"
             echo ""
-            echo '## Gradle errors'
-            echo '```'
-            grep -E "^e: |error:|FAILED|What went wrong|AssertionError" "${RUNNER_TEMP}/emu.log" 2>/dev/null | head -n 60 || true
-            echo '```'
-            echo ""
+            for f in setup avd boot gradle; do
+              echo "## $f log (errors + tail)"
+              echo '```'
+              grep -E "^e: |error:|FAILED|What went wrong|AssertionError|Exception|ERROR" "$EMULATOR_LOG_DIR/$f.log" 2>/dev/null | head -n 40 || true
+              echo "...tail..."
+              tail -n 60 "$EMULATOR_LOG_DIR/$f.log" 2>/dev/null || echo "(no $f log captured)"
+              echo '```'
+              echo ""
+            done
             echo '## Test result XML'
             echo '```xml'
             find smoothplay/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | head -n 80 \
               || echo "(no test result XML)"
-            echo '```'
-            echo ""
-            echo '## Log tail'
-            echo '```'
-            tail -n 120 "${RUNNER_TEMP}/emu.log" 2>/dev/null || echo "(no captured log)"
             echo '```'
           } > emulator-ci-diagnostics.md
           git config user.name "github-actions[bot]"
@@ -117,10 +159,12 @@ jobs:
             git push origin "HEAD:${{ github.ref_name }}"
           fi
 
-      - name: Upload test results
+      - name: Upload emulator logs and test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: emulator-test-results
-          path: smoothplay/build/outputs/androidTest-results/**
+          path: |
+            smoothplay/build/outputs/androidTest-results/**
+            ${{ runner.temp }}/emu-logs/**
           if-no-files-found: ignore
