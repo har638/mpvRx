@@ -5,8 +5,6 @@ pluginManagement {
         includeGroupByRegex("com\\.android.*")
         includeGroupByRegex("com\\.google.*")
         includeGroupByRegex("androidx.*")
-        // KSP is published to the Plugin Portal and Maven Central, never Google Maven.
-        excludeGroup("com.google.devtools.ksp")
       }
     }
     // Google-hosted Maven Central mirror avoids transient rate limits on repo.maven.apache.org.
@@ -14,9 +12,6 @@ pluginManagement {
     mavenCentral()
     gradlePluginPortal()
   }
-}
-plugins {
-  id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -42,18 +37,8 @@ dependencyResolutionManagement {
         includeGroup("app.gyrolet.mpvlib")
       }
     }
-    maven(url = "https://www.jitpack.io") {
-      content {
-        // Only use JitPack for specific dependencies to avoid unnecessary checks
-        includeGroup("io.github.abdallahmehiz")
-        includeGroup("com.github.abdallahmehiz")
-        includeGroup("com.github.K1rakishou")
-        includeGroup("com.github.thegrizzlylabs")
-        includeGroup("com.github.nanihadesuka.LazyColumnScrollbar")
-      }
-    }
   }
 }
 
-rootProject.name = "mpvRx"
-include(":app")
+rootProject.name = "SmoothPlay"
+include(":smoothplay")

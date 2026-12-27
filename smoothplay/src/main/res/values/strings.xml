@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SmoothPlay</string>
+    <string name="title_videos">Videos</string>
+    <string name="open_link">Open a link…</string>
+    <string name="link_hint">Paste a direct video link (https://…)</string>
+    <string name="perm_needed">SmoothPlay needs access to your videos to list folders. Without it you can still open links from the button above.</string>
+</resources>
