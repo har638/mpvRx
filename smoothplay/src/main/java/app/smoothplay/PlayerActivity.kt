@@ -86,6 +86,7 @@ class PlayerActivity : AppCompatActivity() {
   private var autoPausedByLifecycle = false
   private var controlsVisible = true
   private var subtitleDialog: AlertDialog? = null
+  private var errorDialog: AlertDialog? = null
   private lateinit var settings: SettingsStore
   private var ladder: List<OutputConfig> =
     PlaybackLadder.ladderFor(VideoOutputSetting.AUTO, DecoderSetting.AUTO)
@@ -334,6 +335,7 @@ class PlayerActivity : AppCompatActivity() {
     saveResume()
     handler.removeCallbacksAndMessages(null)
     subtitleDialog?.dismiss()
+    errorDialog?.dismiss()
     if (mpvCreated) {
       try {
         MPVLib.destroy()
@@ -664,12 +666,26 @@ class PlayerActivity : AppCompatActivity() {
       append("Source: ").append(source).append("\n\n")
       append("Video methods tried:\n• ").append(tried)
     }
-    AlertDialog.Builder(this)
-      .setTitle("Couldn't play this video")
-      .setMessage(message)
-      .setPositiveButton("Copy debug info") { _, _ -> copyDebugInfo(reason) }
-      .setNeutralButton("Close", null)
-      .show()
+    errorDialog?.dismiss()
+    val dialog =
+      AlertDialog.Builder(this)
+        .setTitle("Couldn't play this video")
+        .setMessage(message)
+        .setPositiveButton("Copy debug info") { _, _ -> copyDebugInfo(reason) }
+        .setNeutralButton("Close", null)
+        .create()
+    errorDialog = dialog
+    // Deferred: this can fire during onCreate, before the window is attached,
+    // where .show() would throw BadTokenException and crash the player open.
+    window.decorView.post {
+      if (!isFinishing && !isDestroyed) {
+        try {
+          dialog.show()
+        } catch (e: Throwable) {
+          // Window not ready; the feedback text still tells the story.
+        }
+      }
+    }
     showControls(autoHide = false)
   }
 
@@ -1150,6 +1166,8 @@ class PlayerActivity : AppCompatActivity() {
       }
     }
     dialog.show()
+    // Search right away with the cleaned-up title so results are ready.
+    if (queryEdit.text?.isNotBlank() == true) doSearch()
   }
 
   // endregion

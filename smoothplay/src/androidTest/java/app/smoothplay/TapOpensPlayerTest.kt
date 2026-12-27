@@ -1,0 +1,64 @@
+package app.smoothplay
+
+import android.content.Intent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.CoreMatchers.containsString
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Regression test for the shipped bug where tapping a video built the player
+ * intent but never called startActivity, so the player never opened.
+ */
+@RunWith(AndroidJUnit4::class)
+class TapOpensPlayerTest {
+  private var seededId: Long = -1L
+
+  @After
+  fun tearDown() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    if (seededId >= 0) TestSupport.deleteVideo(context, seededId)
+  }
+
+  @Test
+  fun tappingVideoRow_opensPlayerActivity() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val context = instrumentation.targetContext
+    TestSupport.grantMediaPermission(context)
+    seededId = TestSupport.seedVideo(context)
+
+    val scenario =
+      ActivityScenario.launch<VideoListActivity>(
+        Intent(context, VideoListActivity::class.java)
+          .putExtra(VideoListActivity.EXTRA_BUCKET_ID, MediaQuery.ALL_VIDEOS_BUCKET)
+          .putExtra(VideoListActivity.EXTRA_TITLE, "All videos")
+      )
+    try {
+      onView(withText(containsString("smoothplay_test")))
+        .check(matches(isDisplayed()))
+      onView(withText(containsString("smoothplay_test"))).perform(click())
+
+      // No Espresso assertions inside the player on purpose: mpv posts property
+      // events constantly, so the main looper never goes idle there.
+      val player = TestSupport.awaitResumed(context, PlayerActivity::class.java, 20_000)
+      assertNotNull("PlayerActivity never resumed after tapping a video", player)
+
+      // Give playback a moment. A crash would kill the process and fail the run.
+      Thread.sleep(3_000)
+      assertFalse("PlayerActivity should still be alive", player!!.isFinishing)
+      instrumentation.runOnMainSync { player.finish() }
+    } finally {
+      scenario.close()
+    }
+  }
+}

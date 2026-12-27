@@ -1,0 +1,114 @@
+name: Emulator tests
+
+# Runs the instrumentation suite on an API 29 x86_64 emulator (Android 10,
+# matching the target device). The first step verifies the libmpv AAR ships
+# x86_64 native libs; without them the emulator cannot load the engine.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'master'
+      - 'arena/**'
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator-test:
+    name: Instrumentation tests (API 29 emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install compile SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"'
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Verify libmpv AAR ships x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/aar"
+          curl -sL --retry 3 -o "${RUNNER_TEMP}/aar/mpvlib.aar" \
+            "https://github.com/Riteshp2001/mpvlibAndroid/releases/download/v1.1.11.8/mpvlib-no-vulkan-1.1.11.8.aar"
+          echo "== jniLibs in libmpv AAR =="
+          unzip -l "${RUNNER_TEMP}/aar/mpvlib.aar" | grep -E "\.so$" || true
+          unzip -l "${RUNNER_TEMP}/aar/mpvlib.aar" | grep -E "jni/x86_64/libmpv\.so" >/dev/null \
+            || { echo "ERROR: x86_64 libmpv missing - emulator tests cannot run on x86_64 images."; exit 1; }
+
+      - name: Run instrumentation tests on emulator
+        uses: reactivecircus/android-emulator-runner@v6
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: Nexus 6
+          script: |
+            for attempt in 1 2; do
+              ./gradlew :smoothplay:connectedDebugAndroidTest -PemulatorAbi=true --stacktrace --no-daemon && break
+              echo "Instrumentation attempt $attempt failed"
+              [ "$attempt" = "2" ] && exit 1
+              sleep 30
+            done
+
+      # JUnit XML carries the failure messages; mirror a slice into a committed
+      # diagnostics file so failures stay readable without raw log access.
+      - name: Commit emulator diagnostics
+        if: failure()
+        run: |
+          {
+            echo "# Emulator test diagnostics"
+            echo ""
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+            echo ""
+            echo '```xml'
+            find smoothplay/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | head -n 150 \
+              || echo "(no test result XML)"
+            echo '```'
+          } > emulator-ci-diagnostics.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add emulator-ci-diagnostics.md
+          if ! git diff --cached --quiet; then
+            git commit -q -m "CI diagnostics for emulator test failure (automated)"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-test-results
+          path: smoothplay/build/outputs/androidTest-results/**
+          if-no-files-found: ignore

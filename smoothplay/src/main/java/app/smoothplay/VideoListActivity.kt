@@ -55,7 +55,9 @@ class VideoListActivity : AppCompatActivity() {
         adapter.submit(result) { index ->
           val video = result[index]
           val ids = result.map { it.id }
-          PlayerActivity.playVideoIntent(this@VideoListActivity, video.uri, ids, index)
+          startActivity(
+            PlayerActivity.playVideoIntent(this@VideoListActivity, video.uri, ids, index)
+          )
         }
         if (result.isEmpty()) {
           status.text = "No videos in this folder."

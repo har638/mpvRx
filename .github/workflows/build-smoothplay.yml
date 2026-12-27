@@ -7,7 +7,7 @@ on:
   push:
     branches:
       - 'master'
-      - 'arena/79a3bc14-mpvrx'
+      - 'arena/**'
     paths-ignore:
       - '*.md'
       - '**/*.md'
@@ -57,6 +57,20 @@ jobs:
             sleep 30
           done
 
+      - name: Wyzie API smoke test
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          resp=$(curl -s --max-time 30 "https://sub.wyzie.io/search?id=breaking%20bad&season=1&episode=1&language=en&source=all&unzip=true" || true)
+          echo "$resp" | head -c 400
+          echo ""
+          if echo "$resp" | grep -q '"url"'; then
+            echo "Wyzie API reachable and returned subtitles."
+          else
+            echo "WARNING: Wyzie API smoke test inconclusive (network or API change)."
+          fi
+
       - name: Lint
         shell: bash
         run: |
@@ -84,8 +98,20 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls smoothplay/build/outputs/apk/release/*-unsigned.apk)
+          echo "== Native libraries in APK =="
+          unzip -l "$apk" | grep -E "\.so$" || true
           unzip -l "$apk" | grep -E "lib/arm64-v8a/libmpv\.so" >/dev/null
+          if unzip -l "$apk" | grep -E "lib/(x86|armeabi)" >/dev/null; then
+            echo "ERROR: non-arm64 native libraries present in release APK"
+            exit 1
+          fi
           unzip -l "$apk" | grep -E "classes[0-9]*\.dex" >/dev/null
+          size=$(stat -c%s "$apk")
+          echo "APK size: $size bytes"
+          if [ "$size" -gt 80000000 ]; then
+            echo "ERROR: APK exceeds the 80 MB budget"
+            exit 1
+          fi
           echo "APK contents OK: $apk"
 
       # Mirror compiler errors into a diagnostics file committed back to this

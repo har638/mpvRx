@@ -124,6 +124,7 @@ class SettingsActivity : AppCompatActivity() {
     row.addView(texts)
     row.addView(
       Switch(this).apply {
+        contentDescription = title
         isChecked = checked
         setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
       }

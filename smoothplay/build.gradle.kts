@@ -4,6 +4,10 @@ plugins {
   alias(libs.plugins.android.application)
 }
 
+// Emulator CI builds a debug APK that also carries x86_64 so connected tests
+// can run on x86_64 emulators. Release always ships arm64-v8a only.
+val emulatorBuild = providers.gradleProperty("emulatorAbi").orNull.toBoolean()
+
 android {
   namespace = "app.smoothplay"
   compileSdk {
@@ -19,6 +23,7 @@ android {
     targetSdk = 34
     versionCode = 1
     versionName = "1.0"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
   buildTypes {
@@ -42,7 +47,11 @@ android {
     abi {
       isEnable = true
       reset()
-      include("arm64-v8a")
+      if (emulatorBuild) {
+        include("arm64-v8a", "x86_64")
+      } else {
+        include("arm64-v8a")
+      }
       isUniversalApk = false
     }
   }
@@ -61,4 +70,7 @@ dependencies {
   // Same prebuilt libmpv engine as mpvRx Lite (OpenGL, no Vulkan), linked as an AAR.
   implementation(variantOf(libs.mpvlib.no.vulkan) { artifactType("aar") })
   testImplementation("junit:junit:4.13.2")
+  androidTestImplementation("androidx.test.ext:junit:1.2.1")
+  androidTestImplementation("androidx.test:runner:1.6.2")
+  androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
