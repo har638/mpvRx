@@ -1,7 +1,7 @@
 # Emulator test diagnostics
 
-Run: https://github.com/har638/mpvRx/actions/runs/52096965431
-Commit: 62927ffdc0949caf1405381e703fb71583d4a5c1
+Run: https://github.com/har638/mpvRx/actions/runs/52098530125
+Commit: 2da45fcf3589fbe2e82cadb0de9c70671e7b3733
 
 ## setup log (errors + tail)
 ```
@@ -18,6 +18,7 @@ smoothplay-test
 
 ## boot log (errors + tail)
 ```
+ERROR        | Unable to connect to adb daemon on port: 5037
 ERROR        | Setting read-only feature 'GLAsyncSwap' to '0'
 ERROR        | Failed to create EGL fence sync: 12288
 ERROR        | Failed to create EGL fence sync: 12288
@@ -57,10 +58,7 @@ ERROR        | Failed to create EGL fence sync: 12288
 ERROR        | Failed to create EGL fence sync: 12288
 ERROR        | Failed to create EGL fence sync: 12288
 ERROR        | Failed to create EGL fence sync: 12288
-ERROR        | Failed to create EGL fence sync: 12288
 ...tail...
-/buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
-/buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
 ERROR        | Failed to create EGL fence sync: 12288
 /buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
 /buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
@@ -107,18 +105,20 @@ ERROR        | Failed to create EGL fence sync: 12288
 /buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
 /buildbot/src/googleplex-android/emu-37-3-release/hardware/google/gfxstream/host/gl/glestranslator/gles_v2/gles_v30_imp.cpp:internal_glFenceSync:465 error invalid GLESv2 context version
 ERROR        | Failed to create EGL fence sync: 12288
-INFO         | Boot completed in 33631 ms
+INFO         | Boot completed in 33154 ms
 INFO         | Increasing screen off timeout, logcat buffer size to 2M.
 dlopen "libcuda.so" failed!
 dlopen "libcuda.so" failed!
 dlopen "libcuda.so" failed!
 Failed to call cuInit, cannot use nvidia cuvid decoder for h264 stream
-[h264 @ 0x55a5dae15b00] no frame!
-[h264 @ 0x55a5dae15b00] no frame!
-INFO         | Wait for emulator (pid 2850) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+[h264 @ 0x55f68fac4d00] no frame!
+[h264 @ 0x55f68fac4d00] no frame!
+[h264 @ 0x55f675cd2880] no frame!
+[h264 @ 0x55f675cd2880] no frame!
+INFO         | Wait for emulator (pid 2525) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 USER_INFO    | Snapshots have been disabled by the user, save request is ignored.
-INFO         | Saving snapshot 'default_boot' took 0 ms
+INFO         | Saving snapshot 'default_boot' took 2 ms
 ```
 
 ## boot-wait log (errors + tail)
@@ -133,7 +133,7 @@ Guest-side boot confirmed (attempt 1).
 ## preflight log (errors + tail)
 ```
 ...tail...
-== preflight 2026-12-27T10:48:01+00:00 ==
+== preflight 2026-12-27T11:02:28+00:00 ==
 List of devices attached
 emulator-5554	device
 
@@ -143,169 +143,85 @@ emulator-5554	device
 List of devices attached
 emulator-5554	device
 
-6432
-    * TaskRecord{838d76b #11 A=app.smoothplay.test U=0 StackId=6 sz=1}
+6167
+    * TaskRecord{bbd9e1b #11 A=app.smoothplay.test U=0 StackId=6 sz=1}
       userId=0 effectiveUid=u0a147 mCallingUid=u0a146 mUserSetupComplete=true mCallingPackage=app.smoothplay
       affinity=app.smoothplay.test
 == device snapshot after attempt 2 ==
 List of devices attached
 emulator-5554	device
 
+7289
+    * TaskRecord{b492850 #17 A=app.smoothplay.test U=0 StackId=12 sz=1}
+      userId=0 effectiveUid=u0a147 mCallingUid=u0a146 mUserSetupComplete=true mCallingPackage=app.smoothplay
+      affinity=app.smoothplay.test
 ```
 
 ## gradle log (errors + tail)
 ```
-app.smoothplay.TapOpensPlayerTest > tappingVideoRow_opensPlayerActivity[smoothplay-test(AVD) - 10] [31mFAILED [0m
-	androidx.test.espresso.AmbiguousViewMatcherException: 'an instance of android.widget.TextView and view.getText() with or without transformation to match: a string containing "smoothplay_test"' matches 2 views in the hierarchy:
-> Task :smoothplay:connectedDebugAndroidTest FAILED
-* What went wrong:
-* Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':smoothplay:connectedDebugAndroidTest'.
-Caused by: org.gradle.api.tasks.VerificationException: There were failing tests. See the report at: file:///home/runner/work/mpvRx/mpvRx/smoothplay/build/reports/androidTests/connected/debug/index.html
-BUILD FAILED in 30s
 ...tail...
-	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
-	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:74)
-	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:49)
-	at org.gradle.internal.execution.steps.StoreExecutionStateStep.executeMutable(StoreExecutionStateStep.java:46)
-	at org.gradle.internal.execution.steps.StoreExecutionStateStep.executeMutable(StoreExecutionStateStep.java:35)
-	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
-	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:75)
-	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:53)
-	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
-	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
-	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
-	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
-	at org.gradle.internal.execution.steps.ResolveMutableCachingStateStep.executeDelegate(ResolveMutableCachingStateStep.java:70)
-	at org.gradle.internal.execution.steps.ResolveMutableCachingStateStep.executeDelegate(ResolveMutableCachingStateStep.java:32)
-	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:69)
-	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:37)
-	at org.gradle.internal.execution.steps.ResolveChangesStep.executeMutable(ResolveChangesStep.java:63)
-	at org.gradle.internal.execution.steps.ResolveChangesStep.executeMutable(ResolveChangesStep.java:34)
-	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
-	at org.gradle.internal.execution.steps.ValidateStep$Mutable.executeDelegate(ValidateStep.java:78)
-	at org.gradle.internal.execution.steps.ValidateStep$Mutable.executeDelegate(ValidateStep.java:64)
-	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:104)
-	at org.gradle.internal.execution.steps.ValidateStep$Mutable.execute(ValidateStep.java:64)
-	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.executeMutable(CaptureMutableStateBeforeExecutionStep.java:86)
-	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.execute(CaptureMutableStateBeforeExecutionStep.java:65)
-	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.execute(CaptureMutableStateBeforeExecutionStep.java:45)
-	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeWithNonEmptySources(SkipEmptyMutableWorkStep.java:210)
-	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeMutable(SkipEmptyMutableWorkStep.java:85)
-	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeMutable(SkipEmptyMutableWorkStep.java:53)
-	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
-	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
-	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.executeMutable(LoadPreviousExecutionStateStep.java:36)
-	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.executeMutable(LoadPreviousExecutionStateStep.java:23)
-	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
-	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.executeMutable(HandleStaleOutputsStep.java:77)
-	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.executeMutable(HandleStaleOutputsStep.java:43)
-	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
-	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$executeMutable$0(AssignMutableWorkspaceStep.java:34)
-	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:320)
-	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.executeMutable(AssignMutableWorkspaceStep.java:30)
-	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.executeMutable(AssignMutableWorkspaceStep.java:21)
-	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
-	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
-	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
-	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
-	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
-	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
-	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
-	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
-	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:56)
-	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:38)
-	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
-	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:364)
-	... 25 more
+  Caching has been disabled for the task
+Skipping task ':smoothplay:writeDebugAndroidTestSigningConfigVersions' as it is up-to-date.
+Resolve mutations for :smoothplay:packageDebugAndroidTest (Thread[Execution worker,5,main]) started.
+:smoothplay:packageDebugAndroidTest (Thread[Execution worker,5,main]) started.
 
+> Task :smoothplay:packageDebugAndroidTest UP-TO-DATE
+Custom actions are attached to task ':smoothplay:packageDebugAndroidTest'.
+Caching disabled for task ':smoothplay:packageDebugAndroidTest' because:
+  Build cache is disabled
+  Caching has been disabled for the task
+Skipping task ':smoothplay:packageDebugAndroidTest' as it is up-to-date.
+Resolve mutations for :smoothplay:createDebugAndroidTestApkListingFileRedirect (Thread[Execution worker Thread 2,5,main]) started.
+:smoothplay:createDebugAndroidTestApkListingFileRedirect (Thread[Execution worker Thread 2,5,main]) started.
 
-BUILD FAILED in 30s
-68 actionable tasks: 1 executed, 67 up-to-date
-Stopped 1 worker daemon(s).
+> Task :smoothplay:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+Caching disabled for task ':smoothplay:createDebugAndroidTestApkListingFileRedirect' because:
+  Build cache is disabled
+  Caching has been disabled for the task
+Skipping task ':smoothplay:createDebugAndroidTestApkListingFileRedirect' as it is up-to-date.
+Resolve mutations for :smoothplay:connectedDebugAndroidTest (Thread[Execution worker Thread 3,5,main]) started.
+:smoothplay:connectedDebugAndroidTest (Thread[Execution worker Thread 3,5,main]) started.
+[DeviceMonitor]: Connected to adb for device monitoring
+This JVM does not support getting OS memory, so no OS memory status updates will be broadcast
+
+> Task :smoothplay:connectedDebugAndroidTest
+Deleting stale output file: /home/runner/work/mpvRx/mpvRx/smoothplay/build/reports/androidTests/connected/debug
+Deleting stale output file: /home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/code_coverage/debugAndroidTest/connected
+Deleting stale output file: /home/runner/work/mpvRx/mpvRx/smoothplay/build/intermediates/android_test_results/debug/connectedDebugAndroidTest
+Deleting stale output file: /home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/androidTest-results/connected/debug
+Deleting stale output file: /home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected
+Caching disabled for task ':smoothplay:connectedDebugAndroidTest' because:
+  Build cache is disabled
+  Caching has been disabled for the task
+Task ':smoothplay:connectedDebugAndroidTest' is not up-to-date because:
+  Task.upToDateWhen is false.
+emulator-5554 with id smoothplay-test is not a Gradle Managed Device
+Starting process 'Gradle Worker Daemon 1'. Working directory: /home/runner/.gradle/workers Command: /usr/lib/jvm/temurin-17-jdk-amd64/bin/java -Dandroid-test.aapt2-path=/usr/local/lib/android/sdk/build-tools/37.0.0/aapt -Dandroid-test.adb-path=/usr/local/lib/android/sdk/platform-tools/adb -Dandroid-test.additional-test-output-dir-on-device=/sdcard/Android/media/app.smoothplay/additional_test_output -Dandroid-test.additional-test-output-dir-on-host[emulator-5554]=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected/smoothplay-test(AVD) - 10 -Dandroid-test.animations-disabled=false -Dandroid-test.coverage-dir-on-host[emulator-5554]=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/code_coverage/debugAndroidTest/connected/smoothplay-test(AVD) - 10 -Dandroid-test.device-id[emulator-5554]=emulator-5554 -Dandroid-test.device-serials=emulator-5554 -Dandroid-test.force-aot-compilation=false -Dandroid-test.install-timeout-ms[emulator-5554]=0 -Dandroid-test.instrument-in-pcc=false -Dandroid-test.instrumentation-runner-class=androidx.test.runner.AndroidJUnitRunner -Dandroid-test.instrumentation-target-package-id=app.smoothplay -Dandroid-test.is-test-coverage-enabled=false -Dandroid-test.results-dir[emulator-5554]=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/androidTest-results/connected/debug/smoothplay-test(AVD) - 10 -Dandroid-test.test-apks[emulator-5554]=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/apk/androidTest/debug/smoothplay-debug-androidTest.apk -Dandroid-test.test-package-id=app.smoothplay.test -Dandroid-test.tested-apks[emulator-5554]=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/apk/debug/smoothplay-x86_64-debug.apk -Dandroid-test.uninstall-after-tests=true -Dandroid-test.use-test-storage-service=false -Dcom.android.junit.engine.results.dir=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/androidTest-results/connected/debug -Dcom.android.junit.engine.tested.application.id=app.smoothplay @/home/runner/.gradle/.tmp/gradle-worker-classpath12978450866761052702txt -Xmx512m -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Worker Daemon 1'
+Successfully started process 'Gradle Worker Daemon 1'
+Started Gradle worker daemon (0.327 secs) with fork options DaemonForkOptions{executable=/usr/lib/jvm/temurin-17-jdk-amd64/bin/java, minHeapSize=null, maxHeapSize=null, jvmArgs=[], keepAliveMode=SESSION}.
+Running tests on devices: smoothplay-test(AVD) - 10
+Loaded LauncherSessionListener instances: []
+Discovered TestEngines:
+- android-test-engine (version: DEVELOPMENT, location: jar:file:/home/runner/.gradle/caches/modules-2/files-2.1/com.android.tools.androidtest/android-test-engine/9.6.0-alpha08/1b4d337ef70f9f5ca2e6548eda10256e8b3250c9/android-test-engine-9.6.0-alpha08.jar!/com/android/tools/androidtest/testengine/AndroidTestEngine.class)
+Loaded PostDiscoveryFilter instances: []
+Loaded LauncherDiscoveryListener instances: []
+Using ForkJoinPool with parallelism of 4
+
+Configuring AndroidAdditionalTestOutputCollector: hostDir=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected/smoothplay-test(AVD) - 10, deviceDir=/sdcard/Android/media/app.smoothplay/additional_test_output, testedApplicationId=app.smoothplay, useTestStorage=false
+Installing with command: adb install -t --user 0 /home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/apk/debug/smoothplay-x86_64-debug.apk
+Installing with command: adb install -t -g --user 0 /home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/apk/androidTest/debug/smoothplay-debug-androidTest.apk
+Preparing additional test output collector. hostDir=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected/smoothplay-test(AVD) - 10, deviceDir=/sdcard/Android/media/app.smoothplay/additional_test_output (effective: /sdcard/Android/media/app.smoothplay/additional_test_output)
+Preparing code coverage collector. hostDir=/home/runner/work/mpvRx/mpvRx/smoothplay/build/outputs/code_coverage/debugAndroidTest/connected/smoothplay-test(AVD) - 10/coverage_data, singleFile=null, dir=null
+Running instrumentation: /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell "am instrument -r -w -e additionalTestOutputDir /sdcard/Android/media/app.smoothplay/additional_test_output app.smoothplay.test/androidx.test.runner.AndroidJUnitRunner"
+Starting 3 tests on smoothplay-test(AVD) - 10
+
+app.smoothplay.NavigationSmokeTest > mainShowsAllVideosFolder_andOpensVideoList[smoothplay-test(AVD) - 10] [32mSUCCESS [0m
+
+app.smoothplay.NavigationSmokeTest > settingsToggle_persists[smoothplay-test(AVD) - 10] [32mSUCCESS [0m
+smoothplay-test(AVD) - 10 Tests 2/3 completed. (0 skipped) (0 failed)
 Instrumentation attempt 2 failed
 ```
 
 ## Test result XML
 ```xml
-<?xml version='1.0' encoding='UTF-8' ?>
-<testsuites tests="3" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-27T10:58:50" hostname="localhost">
-  <testsuite name="app.smoothplay.NavigationSmokeTest" tests="2" failures="0" errors="0" skipped="0" time="4.696" timestamp="2026-12-27T10:58:50" hostname="localhost">
-    <properties>
-      <property name="device" value="emulator-5554" />
-    </properties>
-    <testcase name="mainShowsAllVideosFolder_andOpensVideoList" classname="app.smoothplay.NavigationSmokeTest" time="2.961" />
-    <testcase name="settingsToggle_persists" classname="app.smoothplay.NavigationSmokeTest" time="1.735" />
-  </testsuite>
-  <testsuite name="app.smoothplay.TapOpensPlayerTest" tests="1" failures="1" errors="0" skipped="0" time="2.803" timestamp="2026-12-27T10:58:50" hostname="localhost">
-    <properties>
-      <property name="device" value="emulator-5554" />
-    </properties>
-    <testcase name="tappingVideoRow_opensPlayerActivity" classname="app.smoothplay.TapOpensPlayerTest" time="2.803">
-      <failure>androidx.test.espresso.AmbiguousViewMatcherException: 'an instance of android.widget.TextView and view.getText() with or without transformation to match: a string containing "smoothplay_test"' matches 2 views in the hierarchy:
-- [1] AppCompatTextView{id=2131230925, res-name=video_name, visibility=VISIBLE, width=996, height=57, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, text=smoothplay_test (1).mp4, input-type=0, ime-target=false, has-links=false}
-- [2] AppCompatTextView{id=2131230925, res-name=video_name, visibility=VISIBLE, width=996, height=57, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, text=smoothplay_test.mp4, input-type=0, ime-target=false, has-links=false}
-Problem views are marked with '****MATCHES****' below.
-
-View Hierarchy:
-+&gt;DecorView{id=-1, visibility=VISIBLE, width=1080, height=1920, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params={(0,0)(fillxfill) ty=BASE_APPLICATION wanim=0x10302fe
-  fl=LAYOUT_IN_SCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
-  pfl=FORCE_DRAW_STATUS_BAR_BACKGROUND}, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=3} 
-|
-+-&gt;LinearLayout{id=-1, visibility=VISIBLE, width=1080, height=1794, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.FrameLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=2} 
-|
-+--&gt;ViewStub{id=16908692, res-name=action_mode_bar_stub, visibility=GONE, width=0, height=0, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=true, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0} 
-|
-+--&gt;FrameLayout{id=-1, visibility=VISIBLE, width=1080, height=1731, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=63.0, child-count=1} 
-|
-+---&gt;FitWindowsLinearLayout{id=2131230762, res-name=action_bar_root, visibility=VISIBLE, width=1080, height=1731, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.FrameLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=2} 
-|
-+----&gt;ViewStubCompat{id=2131230773, res-name=action_mode_bar_stub, visibility=GONE, width=0, height=0, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=true, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0} 
-|
-+----&gt;ContentFrameLayout{id=16908290, res-name=content, visibility=VISIBLE, width=1080, height=1731, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=1} 
-|
-+-----&gt;LinearLayout{id=-1, visibility=VISIBLE, width=1080, height=1731, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.FrameLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=3} 
-|
-+------&gt;LinearLayout{id=-1, visibility=VISIBLE, width=1080, height=126, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=2} 
-|
-+-------&gt;AppCompatTextView{id=2131230812, res-name=folder_title, visibility=VISIBLE, width=778, height=71, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=42.0, y=27.0, text=All videos, input-type=0, ime-target=false, has-links=false} 
-|
-+-------&gt;AppCompatButton{id=2131230876, res-name=sort_button, visibility=VISIBLE, width=239, height=126, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=true, is-enabled=true, is-focused=false, is-focusable=true, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=820.0, y=0.0, text=Name A–Z, input-type=0, ime-target=false, has-links=false} 
-|
-+------&gt;RecyclerView{id=2131230927, res-name=videos, visibility=VISIBLE, width=1080, height=1605, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=true, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=126.0, child-count=2} 
-|
-+-------&gt;LinearLayout{id=-1, visibility=VISIBLE, width=1080, height=166, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=true, is-enabled=true, is-focused=false, is-focusable=true, is-layout-requested=false, is-selected=false, layout-params=androidx.recyclerview.widget.RecyclerView$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, child-count=1} 
-|
-+--------&gt;LinearLayout{id=-1, visibility=VISIBLE, width=996, height=108, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=42.0, y=29.0, child-count=2} 
-|
-+---------&gt;AppCompatTextView{id=2131230925, res-name=video_name, visibility=VISIBLE, width=996, height=57, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, text=smoothplay_test (1).mp4, input-type=0, ime-target=false, has-links=false} ****MATCHES****
-|
-+---------&gt;AppCompatTextView{id=2131230926, res-name=video_sub, visibility=VISIBLE, width=996, height=46, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=62.0, text=0:02 • 2 KB • 27 Dec 2026, input-type=0, ime-target=false, has-links=false} 
-|
-+-------&gt;LinearLayout{id=-1, visibility=VISIBLE, width=1080, height=166, has-focus=false, has-focusable=true, has-window-focus=true, is-clickable=true, is-enabled=true, is-focused=false, is-focusable=true, is-layout-requested=false, is-selected=false, layout-params=androidx.recyclerview.widget.RecyclerView$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=166.0, child-count=1} 
-|
-+--------&gt;LinearLayout{id=-1, visibility=VISIBLE, width=996, height=108, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=42.0, y=29.0, child-count=2} 
-|
-+---------&gt;AppCompatTextView{id=2131230925, res-name=video_name, visibility=VISIBLE, width=996, height=57, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, text=smoothplay_test.mp4, input-type=0, ime-target=false, has-links=false} ****MATCHES****
-|
-+---------&gt;AppCompatTextView{id=2131230926, res-name=video_sub, visibility=VISIBLE, width=996, height=46, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=62.0, text=0:02 • 2 KB • 27 Dec 2026, input-type=0, ime-target=false, has-links=false} 
-|
-+------&gt;AppCompatTextView{id=2131230928, res-name=videos_status, visibility=GONE, width=0, height=0, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=true, is-selected=false, layout-params=android.widget.LinearLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0, text=, input-type=0, ime-target=false, has-links=false} 
-|
-+-&gt;View{id=16908336, res-name=navigationBarBackground, visibility=VISIBLE, width=1080, height=126, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.FrameLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=1794.0} 
-|
-+-&gt;View{id=16908335, res-name=statusBarBackground, visibility=VISIBLE, width=1080, height=63, has-focus=false, has-focusable=false, has-window-focus=true, is-clickable=false, is-enabled=true, is-focused=false, is-focusable=false, is-layout-requested=false, is-selected=false, layout-params=android.widget.FrameLayout$LayoutParams@YYYYYY, tag=null, root-is-layout-requested=false, has-input-connection=false, x=0.0, y=0.0} 
-The complete view hierarchy is available in artifact file 'view-hierarchy-1.txt'.
-	at androidx.test.espresso.AmbiguousViewMatcherException$Builder.build(AmbiguousViewMatcherException.java:198)
-	at androidx.test.espresso.base.DefaultFailureHandler.lambda$getAmbiguousViewMatcherExceptionTruncater$1(DefaultFailureHandler.java:102)
-	at androidx.test.espresso.base.DefaultFailureHandler$$ExternalSyntheticLambda0.truncateExceptionMessage(D8$$SyntheticClass:0)
-	at androidx.test.espresso.base.ViewHierarchyExceptionHandler.handleSafely(ViewHierarchyExceptionHandler.java:72)
-	at androidx.test.espresso.base.ViewHierarchyExceptionHandler.handleSafely(ViewHierarchyExceptionHandler.java:38)
-	at androidx.test.espresso.base.DefaultFailureHandler$TypedFailureHandler.handle(DefaultFailureHandler.java:158)
-	at androidx.test.espresso.base.DefaultFailureHandler.handle(DefaultFailureHandler.java:120)
-	at androidx.test.espresso.ViewInteraction.waitForAndHandleInteractionResults(ViewInteraction.java:385)
-	at androidx.test.espresso.ViewInteraction.check(ViewInteraction.java:366)
-	at app.smoothplay.TapOpensPlayerTest.tappingVideoRow_opensPlayerActivity(TapOpensPlayerTest.kt:48)
-</failure>
-    </testcase>
 ```
